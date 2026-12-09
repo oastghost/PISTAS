@@ -36,18 +36,6 @@ export const isRegistration = (v: string) => /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.te
 /** ICAO airport code: four letters. */
 export const isIcao = (v: string) => /^[A-Z]{4}$/.test(v.trim().toUpperCase())
 
-/** Airports that most often send aircraft to Lisbon, offered as suggestions only. */
-export const COMMON_ORIGINS: [string, string][] = [
-  ['LPPR', 'Porto'], ['LPFR', 'Faro'], ['LPMA', 'Funchal'], ['LPPD', 'Ponta Delgada'],
-  ['LEMD', 'Madrid'], ['LEBL', 'Barcelona'], ['LEPA', 'Palma de Maiorca'], ['LFPG', 'Paris CDG'],
-  ['LFPO', 'Paris Orly'], ['EGLL', 'Londres Heathrow'], ['EGKK', 'Londres Gatwick'], ['EGSS', 'Londres Stansted'],
-  ['EHAM', 'Amesterdão'], ['EDDF', 'Frankfurt'], ['EDDM', 'Munique'], ['LSZH', 'Zurique'],
-  ['LIRF', 'Roma Fiumicino'], ['LIMC', 'Milão Malpensa'], ['EBBR', 'Bruxelas'], ['EIDW', 'Dublin'],
-  ['LGAV', 'Atenas'], ['LTFM', 'Istambul'], ['GCLP', 'Gran Canaria'], ['GMMN', 'Casablanca'],
-  ['SBGR', 'São Paulo'], ['SBGL', 'Rio de Janeiro'], ['KEWR', 'Newark'], ['KJFK', 'Nova Iorque JFK'],
-  ['FNLU', 'Luanda'], ['GVAC', 'Ilha do Sal'],
-]
-
 export const ROLE_LABEL = {
   despachante: 'Despachante',
   ana: 'ANA',

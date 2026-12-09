@@ -119,7 +119,7 @@ def stands(_: Authed) -> list[dict]:
 @router.get("/aircraft-types", response_model=list[AircraftTypeOut])
 def aircraft_types(_: Authed) -> list[dict]:
     with transaction() as cur:
-        cur.execute("SELECT code, label, category, wingspan_m FROM aircraft_type ORDER BY wingspan_m")
+        cur.execute("SELECT code, label, category, wingspan_m FROM aircraft_type ORDER BY code")
         return cur.fetchall()
 
 
@@ -138,11 +138,6 @@ def reservations(user: Authed) -> list[dict]:
 @router.post("/reservations", response_model=ReservationOut, status_code=201)
 def request_stand(body: StandRequestIn, user: Dispatcher) -> dict:
     return svc.request_stand(user, body)
-
-
-@router.post("/reservations/suggestions", response_model=list[StandOut])
-def suggestions(body: StandRequestIn, user: Dispatcher) -> list[dict]:
-    return svc.suggest(user, body)
 
 
 @router.delete("/reservations/{reservation_id}", status_code=204)

@@ -8,13 +8,12 @@ flowchart LR
     routes["routes.py / admin.py<br/>endpoints /api"]
     sec["security.py<br/>Argon2id + JWT"]
     res["reservations.py<br/>regras, idempotência, repetição"]
-    solver["solver.py<br/>modelo dos stands"]
-    csp["csp.py<br/>motor CSP próprio"]
+    ia["stand_request.py<br/>módulo de IA (CSP próprio)"]
     notify["notify.py<br/>thread de envio de e-mail"]
     dbm["db.py<br/>ligação, failover entre nós"]
     routes --> sec
     routes --> res
-    res --> solver --> csp
+    res --> ia
     res --> dbm
     notify --> dbm
   end

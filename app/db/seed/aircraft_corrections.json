@@ -1,0 +1,19 @@
+[
+ {"code": "A19N", "label": "Airbus A319neo", "wingspan_m": 35.8, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "A20N", "label": "Airbus A320neo", "wingspan_m": 35.8, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "A21N", "label": "Airbus A321neo", "wingspan_m": 35.8, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "A359", "label": "Airbus A350-900", "wingspan_m": 64.8, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "A35K", "label": "Airbus A350-1000", "wingspan_m": 64.75, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "A388", "label": "Airbus A380-800", "wingspan_m": 79.8, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "B737", "label": "Boeing 737-700", "wingspan_m": 35.79, "source": "EUROCONTROL Aircraft Performance Database (with winglets)"},
+ {"code": "E195", "label": "Embraer E195", "wingspan_m": 28.7, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "E290", "label": "Embraer E190-E2", "wingspan_m": 33.72, "source": "Wikipedia, Embraer E-Jet E2 family"},
+ {"code": "E295", "label": "Embraer E195-E2", "wingspan_m": 35.12, "source": "Wikipedia, Embraer E-Jet E2 family"},
+ {"code": "AT75", "label": "ATR 72-500", "wingspan_m": 27.05, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "AT76", "label": "ATR 72-600", "wingspan_m": 27.05, "source": "same aircraft as ATR72 in aircraft_types.json"},
+ {"code": "DH8D", "label": "Dash 8 Q400", "wingspan_m": 28.4, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "CRJX", "label": "Bombardier CRJ-1000", "wingspan_m": 26.18, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "GLEX", "label": "Bombardier Global Express", "wingspan_m": 28.6, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "FA7X", "label": "Dassault Falcon 7X", "wingspan_m": 26.21, "source": "EUROCONTROL Aircraft Performance Database"},
+ {"code": "C56X", "label": "Cessna Citation Excel", "wingspan_m": 17.0, "source": "EUROCONTROL Aircraft Performance Database"}
+]

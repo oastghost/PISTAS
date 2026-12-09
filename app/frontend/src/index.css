@@ -100,8 +100,8 @@ p { margin: 0; }
 
 /* ---- Controls ---- */
 
-label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; font-weight: 600; }
-label.field .hint { font-weight: 400; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; font-weight: 600; }
+.field .hint { font-weight: 400; color: var(--muted); }
 label.inline { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 0.93rem; font-weight: 400; }
 
@@ -217,7 +217,6 @@ button.small { height: 26px; padding: 0 10px; font-size: 0.86rem; }
   height: auto; padding: 0; border: 0; background: none; font-weight: 600; color: var(--brand);
   text-decoration: underline; text-align: left;
 }
-.plan-label button.pick:disabled { color: var(--muted); text-decoration: line-through; background: none; }
 .plan-track { position: relative; min-height: 38px; }
 .plan-axis { background: var(--panel-head); border-bottom: 1px solid var(--line-strong); }
 .plan-axis .plan-label { font-weight: 600; font-size: 0.86rem; }
@@ -356,3 +355,26 @@ code { font-family: inherit; font-weight: 600; }
 .dtf-day[aria-selected='true'] { background: var(--brand); color: #fff; font-weight: 600; }
 .dtf-day:disabled { color: #c3cad1; background: none; }
 .notice-list .notice-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ---- Dropdown field ---- */
+
+.combo { position: relative; font-size: 1rem; font-weight: 400; }
+.combo input { padding-right: 34px; }
+.combo-toggle {
+  position: absolute; top: 1px; right: 1px; width: 32px; height: calc(var(--control-h) - 2px); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--brand);
+}
+.combo-pop {
+  position: absolute; z-index: 20; top: calc(var(--control-h) + 4px); left: 0; right: 0; min-width: 240px;
+  max-height: 272px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(10, 30, 60, 0.18);
+}
+.combo-pop li { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.combo-pop strong { flex: none; width: 44px; font-weight: 600; }
+.combo-pop span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-pop small { flex: none; color: var(--muted); font-size: 0.82rem; }
+.combo-pop li.active { background: #eef3f8; }
+.combo-pop li[aria-selected='true'] { background: var(--brand); color: #fff; }
+.combo-pop li[aria-selected='true'] small { color: #fff; }
+.combo-pop li.none { color: var(--muted); cursor: default; }

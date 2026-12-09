@@ -26,10 +26,13 @@ export type ApiErrorCode =
 
 export class ApiError extends Error {
   code: ApiErrorCode
+  /** Only on a refused stand request: what the AI module proposes instead, best first. */
+  alternatives?: Stand[]
 
-  constructor(code: ApiErrorCode, message: string) {
+  constructor(code: ApiErrorCode, message: string, alternatives?: Stand[]) {
     super(message)
     this.code = code
+    this.alternatives = alternatives
   }
 }
 
@@ -50,13 +53,11 @@ export interface Api {
   listHandlers(): Promise<string[]>
   listReservations(): Promise<Reservation[]>
 
-  /** Bid for one specific stand. Approved when it is free and the aircraft fits, refused otherwise. */
-  requestStand(input: StandRequest): Promise<Reservation>
   /**
-   * Alternatives for a refused bid, best first. The solver only proposes: nothing is written
-   * and the dispatcher still has to bid for one of them.
+   * Bid for one specific stand. Approved when it is free and the aircraft fits. A refusal is an
+   * ApiError that carries the alternatives: nothing is written and the dispatcher bids again.
    */
-  suggestStands(input: StandRequest): Promise<Stand[]>
+  requestStand(input: StandRequest): Promise<Reservation>
   removeReservation(reservationId: string): Promise<void>
   listNotices(): Promise<Notice[]>
   /** Hides one notice for the current dispatcher only. */

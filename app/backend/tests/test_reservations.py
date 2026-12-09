@@ -99,27 +99,47 @@ def test_aircraft_must_fit_the_stand(login, day):
     assert tap.bid("108", start=day + 8 * H, aircraft="ATR72").status_code == 201
 
 
-def test_suggestions_are_free_compatible_and_exclude_the_wanted_stand(login, day):
+# The AI module decides the refusal and sends the alternatives in the same answer.
+def test_refusal_says_why_and_proposes_free_compatible_stands(login, day):
     tap = login("tap")
     assert tap.bid("114", start=day + 8 * H).status_code == 201
-    resp = tap.http.post(
-        "/api/reservations/suggestions",
-        json={
-            "requestId": str(uuid.uuid4()),
-            "standId": "114",
-            "registration": "CS-TNP",
-            "flightNumber": "TP2",
-            "origin": "LEMD",
-            "aircraftType": "A320",
-            "start": (day + 8 * H).isoformat(),
-            "end": (day + 10 * H).isoformat(),
-            "handler": None,
-        },
-    )
-    assert resp.status_code == 200
-    ids = [s["id"] for s in resp.json()]
-    assert ids and "114" not in ids and len(ids) <= 5
-    assert ids[0] in {"115", "116", "117"}  # same apron first
+    resp = tap.bid("114", start=day + 8 * H, flight="TP2")
+    assert resp.status_code == 409
+    body = resp.json()
+    assert body["code"] == "STAND_UNAVAILABLE" and body["violated"] == ["OCCUPIED"]
+    ids = [s["id"] for s in body["alternatives"]]
+    assert ids == ["115", "116", "117", "126", "209"]  # same apron first, then the tightest fit
+    assert body["alternatives"][0]["maxWingspanM"] == 38.05  # same shape as GET /api/stands
+    assert _count("SELECT COUNT(*) FROM reservation") == 1  # the refusal wrote nothing
+    assert tap.bid(ids[0], start=day + 8 * H, flight="TP2").status_code == 201
+
+
+def test_refusal_reports_every_broken_rule_at_once(login, day):
+    tap, ana = login("tap"), login("ana")
+    res = tap.bid("114", start=day + 8 * H, registration="CS-TNP").json()
+    assert ana.http.delete(f"/api/reservations/{res['id']}").status_code == 204
+    assert login("easyjet").bid("114", start=day + 8 * H, flight="U21").status_code == 201
+    body = tap.bid("114", start=day + 8 * H, registration="CS-TNP").json()
+    assert body["violated"] == ["OCCUPIED", "REMOVED_BY_ANA"]
+    assert "não está disponível" in body["message"] and "retirado" in body["message"]
+    assert "114" not in [s["id"] for s in body["alternatives"]]
+
+
+def test_too_small_stand_gets_alternatives_that_fit(login, day):
+    body = login("tap").bid("104", start=day + 8 * H, aircraft="B77W").json()
+    assert body["code"] == "STAND_TOO_SMALL" and body["violated"] == ["TOO_SMALL"]
+    assert body["alternatives"] and all(s["maxWingspanM"] >= 64.8 for s in body["alternatives"])
+
+
+def test_if_the_ai_module_fails_nothing_is_written(login, day, monkeypatch):
+    def broken(*_):
+        raise RuntimeError("module failure")
+
+    tap = login("tap")
+    monkeypatch.setattr("app.stand_request.verify", broken)
+    assert tap.bid("114", start=day + 8 * H).status_code == 500
+    assert _count("SELECT COUNT(*) FROM reservation") == 0
+    assert _count("SELECT COUNT(*) FROM stand_block") == 0
 
 
 def test_ana_removal_writes_notice_and_frees_the_stand_in_one_step(login, day):

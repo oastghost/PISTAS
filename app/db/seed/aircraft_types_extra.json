@@ -1,0 +1,782 @@
+[
+ {
+  "code": "A1",
+  "label": "Douglas A-1 Skyraider",
+  "category": "B",
+  "wingspan_m": 15.25
+ },
+ {
+  "code": "A124",
+  "label": "Antonov An-124 Ruslan",
+  "category": "F",
+  "wingspan_m": 73.15
+ },
+ {
+  "code": "A140",
+  "label": "Antonov An-140",
+  "category": "C",
+  "wingspan_m": 25.3
+ },
+ {
+  "code": "A19N",
+  "label": "Airbus A319neo",
+  "category": "C",
+  "wingspan_m": 35.8
+ },
+ {
+  "code": "A20",
+  "label": "Douglas A-20 Havoc",
+  "category": "B",
+  "wingspan_m": 18.68
+ },
+ {
+  "code": "A20N",
+  "label": "Airbus A320neo",
+  "category": "C",
+  "wingspan_m": 35.8
+ },
+ {
+  "code": "A21N",
+  "label": "Airbus A321neo",
+  "category": "C",
+  "wingspan_m": 35.8
+ },
+ {
+  "code": "A29",
+  "label": "Avantage A-29",
+  "category": "A",
+  "wingspan_m": 10.1
+ },
+ {
+  "code": "A3",
+  "label": "Douglas A-3 Skywarrior",
+  "category": "B",
+  "wingspan_m": 22.1
+ },
+ {
+  "code": "A31",
+  "label": "Avantage A-31 Spectrum",
+  "category": "A",
+  "wingspan_m": 13.6
+ },
+ {
+  "code": "A318",
+  "label": "Airbus A318",
+  "category": "C",
+  "wingspan_m": 34.1
+ },
+ {
+  "code": "A319",
+  "label": "Airbus A319",
+  "category": "C",
+  "wingspan_m": 34.1
+ },
+ {
+  "code": "A332",
+  "label": "Airbus A330-200",
+  "category": "E",
+  "wingspan_m": 60.3
+ },
+ {
+  "code": "A337",
+  "label": "Airbus A330-743L Beluga XL",
+  "category": "E",
+  "wingspan_m": 60.3
+ },
+ {
+  "code": "A338",
+  "label": "Airbus A330-800neo",
+  "category": "E",
+  "wingspan_m": 64.0
+ },
+ {
+  "code": "A339",
+  "label": "Airbus A330-900neo",
+  "category": "E",
+  "wingspan_m": 64.0
+ },
+ {
+  "code": "A342",
+  "label": "Airbus A340-200",
+  "category": "E",
+  "wingspan_m": 60.3
+ },
+ {
+  "code": "A343",
+  "label": "Airbus A340-300",
+  "category": "E",
+  "wingspan_m": 60.3
+ },
+ {
+  "code": "A345",
+  "label": "Airbus A340-500",
+  "category": "E",
+  "wingspan_m": 63.45
+ },
+ {
+  "code": "A346",
+  "label": "Airbus A340-600",
+  "category": "E",
+  "wingspan_m": 63.45
+ },
+ {
+  "code": "A35",
+  "label": "Avantage A-35 Scanner",
+  "category": "A",
+  "wingspan_m": 10.2
+ },
+ {
+  "code": "A359",
+  "label": "Airbus A350-900",
+  "category": "E",
+  "wingspan_m": 64.8
+ },
+ {
+  "code": "A35K",
+  "label": "Airbus A350-1000",
+  "category": "E",
+  "wingspan_m": 64.75
+ },
+ {
+  "code": "A37",
+  "label": "Cessna A-37 Dragonfly",
+  "category": "A",
+  "wingspan_m": 10.67
+ },
+ {
+  "code": "A388",
+  "label": "Airbus A380-800",
+  "category": "F",
+  "wingspan_m": 79.8
+ },
+ {
+  "code": "A4",
+  "label": "Douglas A-4 Skyhawk",
+  "category": "A",
+  "wingspan_m": 8.38
+ },
+ {
+  "code": "A748",
+  "label": "Hawker Siddeley HS 748",
+  "category": "C",
+  "wingspan_m": 31.09
+ },
+ {
+  "code": "AA1",
+  "label": "Grumman American AA-1",
+  "category": "A",
+  "wingspan_m": 7.32
+ },
+ {
+  "code": "AA5",
+  "label": "Grumman American AA-5",
+  "category": "A",
+  "wingspan_m": 9.45
+ },
+ {
+  "code": "AB11",
+  "label": "Aero Boero AB-115",
+  "category": "A",
+  "wingspan_m": 10.67
+ },
+ {
+  "code": "AB15",
+  "label": "Aero Boero AB-150",
+  "category": "A",
+  "wingspan_m": 10.67
+ },
+ {
+  "code": "AB18",
+  "label": "Aero Boero AB-180",
+  "category": "A",
+  "wingspan_m": 10.67
+ },
+ {
+  "code": "AB95",
+  "label": "Aero Boero AB-95",
+  "category": "A",
+  "wingspan_m": 10.36
+ },
+ {
+  "code": "ADVN",
+  "label": "Adventure Air Adventurer",
+  "category": "A",
+  "wingspan_m": 10.92
+ },
+ {
+  "code": "AEST",
+  "label": "Piper PA-60 Aerostar",
+  "category": "A",
+  "wingspan_m": 10.97
+ },
+ {
+  "code": "AN12",
+  "label": "Antonov An-12",
+  "category": "D",
+  "wingspan_m": 37.8
+ },
+ {
+  "code": "AN2",
+  "label": "Antonov An-2",
+  "category": "B",
+  "wingspan_m": 17.98
+ },
+ {
+  "code": "AN26",
+  "label": "Antonov An-26",
+  "category": "C",
+  "wingspan_m": 28.96
+ },
+ {
+  "code": "AN72",
+  "label": "Antonov An-72",
+  "category": "C",
+  "wingspan_m": 31.7
+ },
+ {
+  "code": "AT43",
+  "label": "ATR 42-300",
+  "category": "C",
+  "wingspan_m": 24.38
+ },
+ {
+  "code": "AT44",
+  "label": "ATR 42-400",
+  "category": "C",
+  "wingspan_m": 24.38
+ },
+ {
+  "code": "AT45",
+  "label": "ATR 42-500",
+  "category": "C",
+  "wingspan_m": 24.38
+ },
+ {
+  "code": "AT72",
+  "label": "ATR 72-200",
+  "category": "C",
+  "wingspan_m": 26.82
+ },
+ {
+  "code": "AT75",
+  "label": "ATR 72-500",
+  "category": "C",
+  "wingspan_m": 27.05
+ },
+ {
+  "code": "AT76",
+  "label": "ATR 72-600",
+  "category": "C",
+  "wingspan_m": 27.05
+ },
+ {
+  "code": "B2",
+  "label": "Northrop Grumman B-2 Spirit",
+  "category": "E",
+  "wingspan_m": 52.43
+ },
+ {
+  "code": "B23",
+  "label": "Douglas B-23 Dragon",
+  "category": "C",
+  "wingspan_m": 28.04
+ },
+ {
+  "code": "B26",
+  "label": "Douglas A-26 Invader",
+  "category": "B",
+  "wingspan_m": 21.0
+ },
+ {
+  "code": "B37M",
+  "label": "Boeing 737 MAX 7",
+  "category": "C",
+  "wingspan_m": 35.92
+ },
+ {
+  "code": "B38M",
+  "label": "Boeing 737 MAX 8",
+  "category": "C",
+  "wingspan_m": 35.92
+ },
+ {
+  "code": "B39M",
+  "label": "Boeing 737 MAX 9",
+  "category": "C",
+  "wingspan_m": 35.92
+ },
+ {
+  "code": "B3JM",
+  "label": "Boeing 737 MAX 10",
+  "category": "C",
+  "wingspan_m": 35.92
+ },
+ {
+  "code": "B461",
+  "label": "British Aerospace BAe 146-100",
+  "category": "C",
+  "wingspan_m": 26.34
+ },
+ {
+  "code": "B462",
+  "label": "British Aerospace BAe 146-200",
+  "category": "C",
+  "wingspan_m": 26.34
+ },
+ {
+  "code": "B463",
+  "label": "British Aerospace BAe 146-300",
+  "category": "C",
+  "wingspan_m": 26.34
+ },
+ {
+  "code": "B52",
+  "label": "Boeing B-52 Stratofortress",
+  "category": "E",
+  "wingspan_m": 56.39
+ },
+ {
+  "code": "B701",
+  "label": "Boeing 707-100",
+  "category": "D",
+  "wingspan_m": 39.88
+ },
+ {
+  "code": "B703",
+  "label": "Boeing 707-300",
+  "category": "D",
+  "wingspan_m": 43.41
+ },
+ {
+  "code": "B712",
+  "label": "Boeing 717-200",
+  "category": "C",
+  "wingspan_m": 28.4
+ },
+ {
+  "code": "B720",
+  "label": "Boeing 720",
+  "category": "D",
+  "wingspan_m": 39.88
+ },
+ {
+  "code": "B721",
+  "label": "Boeing 727-100",
+  "category": "C",
+  "wingspan_m": 32.92
+ },
+ {
+  "code": "B722",
+  "label": "Boeing 727-200",
+  "category": "C",
+  "wingspan_m": 32.92
+ },
+ {
+  "code": "B731",
+  "label": "Boeing 737-100",
+  "category": "C",
+  "wingspan_m": 28.35
+ },
+ {
+  "code": "B732",
+  "label": "Boeing 737-200",
+  "category": "C",
+  "wingspan_m": 28.35
+ },
+ {
+  "code": "B733",
+  "label": "Boeing 737-300",
+  "category": "C",
+  "wingspan_m": 28.88
+ },
+ {
+  "code": "B734",
+  "label": "Boeing 737-400",
+  "category": "C",
+  "wingspan_m": 28.88
+ },
+ {
+  "code": "B735",
+  "label": "Boeing 737-500",
+  "category": "C",
+  "wingspan_m": 28.88
+ },
+ {
+  "code": "B736",
+  "label": "Boeing 737-600",
+  "category": "C",
+  "wingspan_m": 34.32
+ },
+ {
+  "code": "B737",
+  "label": "Boeing 737-700",
+  "category": "C",
+  "wingspan_m": 35.79
+ },
+ {
+  "code": "B739",
+  "label": "Boeing 737-900",
+  "category": "C",
+  "wingspan_m": 34.32
+ },
+ {
+  "code": "B741",
+  "label": "Boeing 747-100",
+  "category": "E",
+  "wingspan_m": 59.6
+ },
+ {
+  "code": "B742",
+  "label": "Boeing 747-200",
+  "category": "E",
+  "wingspan_m": 59.6
+ },
+ {
+  "code": "B743",
+  "label": "Boeing 747-300",
+  "category": "E",
+  "wingspan_m": 59.6
+ },
+ {
+  "code": "B748",
+  "label": "Boeing 747-8",
+  "category": "F",
+  "wingspan_m": 68.5
+ },
+ {
+  "code": "B74S",
+  "label": "Boeing 747SP",
+  "category": "E",
+  "wingspan_m": 59.6
+ },
+ {
+  "code": "B753",
+  "label": "Boeing 757-300",
+  "category": "D",
+  "wingspan_m": 38.02
+ },
+ {
+  "code": "B762",
+  "label": "Boeing 767-200",
+  "category": "D",
+  "wingspan_m": 47.57
+ },
+ {
+  "code": "B764",
+  "label": "Boeing 767-400",
+  "category": "E",
+  "wingspan_m": 61.4
+ },
+ {
+  "code": "B772",
+  "label": "Boeing 777-200",
+  "category": "E",
+  "wingspan_m": 60.9
+ },
+ {
+  "code": "B773",
+  "label": "Boeing 777-300",
+  "category": "E",
+  "wingspan_m": 60.9
+ },
+ {
+  "code": "B778",
+  "label": "Boeing 777-8",
+  "category": "F",
+  "wingspan_m": 71.75
+ },
+ {
+  "code": "B779",
+  "label": "Boeing 777-9",
+  "category": "F",
+  "wingspan_m": 71.75
+ },
+ {
+  "code": "B77L",
+  "label": "Boeing 777-200LR",
+  "category": "E",
+  "wingspan_m": 64.8
+ },
+ {
+  "code": "B789",
+  "label": "Boeing 787-9 Dreamliner",
+  "category": "E",
+  "wingspan_m": 60.12
+ },
+ {
+  "code": "B78X",
+  "label": "Boeing 787-10 Dreamliner",
+  "category": "E",
+  "wingspan_m": 60.12
+ },
+ {
+  "code": "BCS1",
+  "label": "Airbus A220-100",
+  "category": "C",
+  "wingspan_m": 35.1
+ },
+ {
+  "code": "BCS3",
+  "label": "Airbus A220-300",
+  "category": "C",
+  "wingspan_m": 35.1
+ },
+ {
+  "code": "BE10",
+  "label": "Beechcraft Model 100 King Air",
+  "category": "A",
+  "wingspan_m": 13.72
+ },
+ {
+  "code": "BMAN",
+  "label": "Australian Aircraft Kits Bushman",
+  "category": "A",
+  "wingspan_m": 9.0
+ },
+ {
+  "code": "BU31",
+  "label": "Bücker Bü 131 Jungmann",
+  "category": "A",
+  "wingspan_m": 7.4
+ },
+ {
+  "code": "BU33",
+  "label": "Bücker Bü 133 Jungmeister",
+  "category": "A",
+  "wingspan_m": 6.6
+ },
+ {
+  "code": "BU81",
+  "label": "Bücker Bü 181 Bestmann",
+  "category": "A",
+  "wingspan_m": 10.6
+ },
+ {
+  "code": "C101",
+  "label": "CASA C-101",
+  "category": "A",
+  "wingspan_m": 10.6
+ },
+ {
+  "code": "C133",
+  "label": "Douglas C-133 Cargomaster",
+  "category": "E",
+  "wingspan_m": 54.78
+ },
+ {
+  "code": "C212",
+  "label": "Airbus Defence and Space C212",
+  "category": "B",
+  "wingspan_m": 20.27
+ },
+ {
+  "code": "C295",
+  "label": "Airbus Defence and Space C295",
+  "category": "C",
+  "wingspan_m": 25.81
+ },
+ {
+  "code": "C56X",
+  "label": "Cessna Citation Excel",
+  "category": "B",
+  "wingspan_m": 17.0
+ },
+ {
+  "code": "CL30",
+  "label": "Bombardier Challenger 300",
+  "category": "B",
+  "wingspan_m": 19.4
+ },
+ {
+  "code": "CL35",
+  "label": "Bombardier Challenger 350",
+  "category": "B",
+  "wingspan_m": 19.4
+ },
+ {
+  "code": "CN35",
+  "label": "Airbus Defence and Space CN235",
+  "category": "C",
+  "wingspan_m": 25.81
+ },
+ {
+  "code": "CRJ1",
+  "label": "Bombardier CRJ-100",
+  "category": "B",
+  "wingspan_m": 21.21
+ },
+ {
+  "code": "CRJ2",
+  "label": "Bombardier CRJ-200",
+  "category": "B",
+  "wingspan_m": 21.21
+ },
+ {
+  "code": "CRJ7",
+  "label": "Bombardier CRJ-700",
+  "category": "B",
+  "wingspan_m": 23.2
+ },
+ {
+  "code": "CRJ9",
+  "label": "Bombardier CRJ-900",
+  "category": "C",
+  "wingspan_m": 24.9
+ },
+ {
+  "code": "CRJX",
+  "label": "Bombardier CRJ-1000",
+  "category": "C",
+  "wingspan_m": 26.18
+ },
+ {
+  "code": "CUB2",
+  "label": "Aces High Cuby 2",
+  "category": "A",
+  "wingspan_m": 10.21
+ },
+ {
+  "code": "DC2",
+  "label": "Douglas DC-2",
+  "category": "C",
+  "wingspan_m": 25.91
+ },
+ {
+  "code": "DC3",
+  "label": "Douglas DC-3",
+  "category": "C",
+  "wingspan_m": 29.0
+ },
+ {
+  "code": "DC4",
+  "label": "Douglas DC-4",
+  "category": "C",
+  "wingspan_m": 35.81
+ },
+ {
+  "code": "DC6",
+  "label": "Douglas DC-6",
+  "category": "C",
+  "wingspan_m": 35.81
+ },
+ {
+  "code": "DC7",
+  "label": "Douglas DC-7",
+  "category": "D",
+  "wingspan_m": 38.86
+ },
+ {
+  "code": "DH8D",
+  "label": "Dash 8 Q400",
+  "category": "C",
+  "wingspan_m": 28.4
+ },
+ {
+  "code": "E195",
+  "label": "Embraer E195",
+  "category": "C",
+  "wingspan_m": 28.7
+ },
+ {
+  "code": "E290",
+  "label": "Embraer E190-E2",
+  "category": "C",
+  "wingspan_m": 33.72
+ },
+ {
+  "code": "E295",
+  "label": "Embraer E195-E2",
+  "category": "C",
+  "wingspan_m": 35.12
+ },
+ {
+  "code": "FA7X",
+  "label": "Dassault Falcon 7X",
+  "category": "C",
+  "wingspan_m": 26.21
+ },
+ {
+  "code": "GL5T",
+  "label": "Bombardier Global 5000",
+  "category": "C",
+  "wingspan_m": 28.7
+ },
+ {
+  "code": "GL7T",
+  "label": "Bombardier Global 7000",
+  "category": "C",
+  "wingspan_m": 31.7
+ },
+ {
+  "code": "GLEX",
+  "label": "Bombardier Global Express",
+  "category": "C",
+  "wingspan_m": 28.6
+ },
+ {
+  "code": "HRNT",
+  "label": "Australian Aircraft Kits Hornet",
+  "category": "A",
+  "wingspan_m": 8.9
+ },
+ {
+  "code": "JCRU",
+  "label": "AASI Jetcruzer",
+  "category": "A",
+  "wingspan_m": 9.19
+ },
+ {
+  "code": "LA60",
+  "label": "Aermacchi AL-60",
+  "category": "A",
+  "wingspan_m": 11.84
+ },
+ {
+  "code": "SBD",
+  "label": "Douglas SBD Dauntless",
+  "category": "A",
+  "wingspan_m": 12.66
+ },
+ {
+  "code": "WSP",
+  "label": "Australian Aircraft Kits Wasp",
+  "category": "A",
+  "wingspan_m": 8.9
+ },
+ {
+  "code": "Z22",
+  "label": "Zlín Z-22 Junak",
+  "category": "A",
+  "wingspan_m": 10.6
+ },
+ {
+  "code": "Z26",
+  "label": "Zlín Z-26 Trener",
+  "category": "A",
+  "wingspan_m": 9.88
+ },
+ {
+  "code": "Z37P",
+  "label": "Zlín Z-37 Čmelák",
+  "category": "A",
+  "wingspan_m": 12.22
+ },
+ {
+  "code": "Z42",
+  "label": "Zlín Z-42",
+  "category": "A",
+  "wingspan_m": 9.11
+ },
+ {
+  "code": "Z43",
+  "label": "Zlín Z-43",
+  "category": "A",
+  "wingspan_m": 9.76
+ },
+ {
+  "code": "Z50",
+  "label": "Zlín Z-50",
+  "category": "A",
+  "wingspan_m": 8.58
+ }
+]

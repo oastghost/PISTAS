@@ -44,6 +44,7 @@ function setToken(value: string | null) {
 interface ErrorBody {
   code?: string
   message?: string
+  alternatives?: Stand[]
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -80,7 +81,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     setToken(null)
     sessionExpiredListener?.()
   }
-  throw new ApiError(code, error.message ?? 'Ocorreu um erro inesperado.')
+  throw new ApiError(code, error.message ?? 'Ocorreu um erro inesperado.', error.alternatives)
 }
 
 export const httpApi: Api = {
@@ -113,7 +114,6 @@ export const httpApi: Api = {
   listReservations: () => call<Reservation[]>('GET', '/reservations'),
 
   requestStand: (input: StandRequest) => call<Reservation>('POST', '/reservations', input),
-  suggestStands: (input: StandRequest) => call<Stand[]>('POST', '/reservations/suggestions', input),
   removeReservation: (reservationId) => call<void>('DELETE', `/reservations/${reservationId}`),
   listNotices: () => call<Notice[]>('GET', '/notices'),
   dismissNotice: (noticeId) => call<void>('POST', `/notices/${noticeId}/dismiss`),

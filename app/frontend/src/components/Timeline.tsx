@@ -19,8 +19,6 @@ interface Props {
   /** When set, stand names become buttons that choose that stand for a bid. */
   onPickStand?(stand: Stand): void
   pickedStandId?: string | null
-  /** Stands for which this returns false cannot be picked. */
-  canPick?(stand: Stand): boolean
 }
 
 const apronLabel = (a: string) => (a === 'Temporária' ? 'Apron temporário' : `Apron ${a}`)
@@ -35,7 +33,6 @@ export function Timeline({
   onSelect,
   onPickStand,
   pickedStandId,
-  canPick,
 }: Props) {
   // The clock only changes the "now" marker, so a minute is precise enough.
   const [now, setNow] = useState(() => Date.now())
@@ -122,13 +119,8 @@ export function Timeline({
                     <button
                       type="button"
                       className="pick"
-                      disabled={canPick ? !canPick(stand) : false}
                       aria-pressed={stand.id === pickedStandId}
-                      title={
-                        canPick && !canPick(stand)
-                          ? 'Este stand não aceita a aeronave escolhida'
-                          : 'Escolher este stand para o pedido'
-                      }
+                      title="Escolher este stand para o pedido"
                       onClick={() => onPickStand(stand)}
                     >
                       {stand.name}

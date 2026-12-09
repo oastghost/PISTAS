@@ -37,6 +37,10 @@ AIRLINE_PREFIXES = {"TAP": ["TAP", "TP"], "easyJet": ["EZY", "U2"]}
 def seed(password: str, **connection_overrides) -> None:
     stands = json.loads((SEED_DIR / "stands.json").read_text(encoding="utf-8"))
     aircraft = json.loads((SEED_DIR / "aircraft_types.json").read_text(encoding="utf-8"))
+    # Optional long list made by scripts/import_aircraft.py.
+    extra = SEED_DIR / "aircraft_types_extra.json"
+    if extra.exists():
+        aircraft += json.loads(extra.read_text(encoding="utf-8"))
     conn = connect(autocommit=False, **connection_overrides)
     try:
         with conn.cursor() as cur:

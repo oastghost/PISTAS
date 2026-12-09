@@ -12,11 +12,11 @@ from datetime import UTC, datetime, timedelta
 
 import pymysql
 
-from . import notify, solver
+from . import notify, stand_request
 from .config import get_settings
 from .db import DUPLICATE_KEY, RETRYABLE, error_code, transaction
 from .errors import ApiError
-from .schemas import StandRequestIn
+from .schemas import StandOut, StandRequestIn
 from .security import CurrentUser
 
 FLIGHT_RE = re.compile(r"^[A-Z0-9]{2,10}$")
@@ -126,6 +126,79 @@ def _validate(cur, user: CurrentUser, req: StandRequestIn) -> tuple[dict, dict, 
     return aircraft, stand, flight
 
 
+def _snapshot(cur, user: CurrentUser, req: StandRequestIn, wingspan_m) -> tuple[dict, dict, list[dict]]:
+    """Reads what the AI module needs and returns (request, db, stand rows).
+
+    `db` has the same parts as the database.json of the Milestone 2 prototype: here they come from
+    the tables stand, stand_block and removed_assignment.
+    """
+    gap = timedelta(minutes=get_settings().turnaround_minutes)
+    starts, ends = _naive_utc(req.start), _naive_utc(req.end)
+
+    cur.execute("SELECT id, name, apron, critical, category, max_wingspan_m FROM stand ORDER BY id")
+    stands = cur.fetchall()
+    # Only the blocks that can clash with this stay.
+    cur.execute(
+        "SELECT stand_id, occupied_from, occupied_to FROM stand_block "
+        "WHERE occupied_from < %s AND occupied_to > %s",
+        (ends + gap, starts),
+    )
+    blocks = cur.fetchall()
+    cur.execute(
+        "SELECT stand_id FROM removed_assignment WHERE company = %s AND registration = %s",
+        (user.company, req.registration),
+    )
+    removed = cur.fetchall()
+
+    request = {
+        "registration": req.registration,
+        "aircraft": req.aircraft_type,
+        "stand": req.stand_id,
+        "start": starts.isoformat(),
+        "end": ends.isoformat(),
+    }
+    db = {
+        "turnaround_minutes": get_settings().turnaround_minutes,
+        "aircraft": {req.aircraft_type: float(wingspan_m)},
+        "stands": {
+            s["id"]: {"apron": s["apron"], "max_wingspan_m": float(s["max_wingspan_m"])} for s in stands
+        },
+        # occupied_to already includes the turnaround; the module adds it itself.
+        "reservations": [
+            {
+                "stand": b["stand_id"],
+                "start": b["occupied_from"].isoformat(),
+                "end": (b["occupied_to"] - gap).isoformat(),
+            }
+            for b in blocks
+        ],
+        "ana_removals": [{"registration": req.registration, "stand": r["stand_id"]} for r in removed],
+    }
+    return request, db, stands
+
+
+def _refusal(violated: list[str], request: dict, db: dict, stands: list[dict]) -> ApiError:
+    """The error for a refused request: why, plus the stands the AI proposes instead."""
+    by_id = {s["id"]: s for s in stands}
+    stand = by_id[request["stand"]]
+    reasons = {
+        "TOO_SMALL": f"O {stand['name']} não aceita esta aeronave (limite {stand['critical']}).",
+        "OCCUPIED": f"O {stand['name']} não está disponível neste período.",
+        "REMOVED_BY_ANA": (
+            f"O {stand['name']} foi retirado a esta aeronave pela ANA e não pode voltar a ser pedido."
+        ),
+    }
+    proposed = stand_request.alternatives(request, db)
+    return ApiError(
+        "STAND_TOO_SMALL" if "TOO_SMALL" in violated else "STAND_UNAVAILABLE",
+        " ".join(reasons[rule] for rule in violated),
+        violated=violated,
+        alternatives=[
+            StandOut.model_validate(by_id[i]).model_dump(by_alias=True) for i in proposed
+        ],
+    )
+
+
 def _create(user: CurrentUser, req: StandRequestIn) -> dict:
     gap = timedelta(minutes=get_settings().turnaround_minutes)
     starts, ends = _naive_utc(req.start), _naive_utc(req.end)
@@ -142,33 +215,15 @@ def _create(user: CurrentUser, req: StandRequestIn) -> dict:
             return _aware(existing)
 
         aircraft, stand, flight = _validate(cur, user, req)
-        if float(stand["max_wingspan_m"]) < float(aircraft["wingspan_m"]):
-            raise ApiError(
-                "STAND_TOO_SMALL",
-                f"O {stand['name']} não aceita esta aeronave (limite {stand['critical']}).",
-            )
 
-        cur.execute(
-            "SELECT 1 FROM removed_assignment WHERE company = %s AND registration = %s "
-            "AND stand_id = %s LIMIT 1",
-            (user.company, req.registration, stand["id"]),
-        )
-        if cur.fetchone():
-            raise ApiError(
-                "STAND_UNAVAILABLE",
-                f"O {stand['name']} foi retirado a esta aeronave pela ANA e não pode voltar a ser pedido.",
-            )
+        # The AI module decides whether the requested stand is correct for this stay.
+        request, db, stands = _snapshot(cur, user, req, aircraft["wingspan_m"])
+        approved, violated = stand_request.verify(request, db)
+        if not approved:
+            raise _refusal(violated, request, db, stands)
 
         reservation_id = str(uuid.uuid4())
         occupied_to = ends + gap
-        cur.execute(
-            "SELECT 1 FROM stand_block WHERE stand_id = %s AND occupied_from < %s "
-            "AND occupied_to > %s LIMIT 1",
-            (stand["id"], occupied_to, starts),
-        )
-        if cur.fetchone():
-            raise ApiError("STAND_UNAVAILABLE", f"O {stand['name']} não está disponível neste período.")
-
         cur.execute(
             "INSERT INTO reservation (id, request_id, stand_id, registration, flight_number, origin, "
             "company, aircraft_type, starts_at, ends_at, handler, created_by) "
@@ -197,9 +252,7 @@ def _create(user: CurrentUser, req: StandRequestIn) -> dict:
         except pymysql.IntegrityError as exc:
             if error_code(exc) == DUPLICATE_KEY:
                 # Somebody committed an overlapping block between our check and our write.
-                raise ApiError(
-                    "STAND_UNAVAILABLE", f"O {stand['name']} não está disponível neste período."
-                ) from None
+                raise _refusal(["OCCUPIED"], request, db, stands) from None
             raise
 
         cur.execute(f"SELECT {_RESERVATION_COLUMNS} FROM reservation WHERE id = %s", (reservation_id,))
@@ -214,52 +267,6 @@ def request_stand(user: CurrentUser, req: StandRequestIn) -> dict:
         if error_code(exc) == DUPLICATE_KEY and "uq_reservation_request" in str(exc):
             return with_retry(lambda: _create(user, req))
         raise
-
-
-def suggest(user: CurrentUser, req: StandRequestIn) -> list[dict]:
-    gap = timedelta(minutes=get_settings().turnaround_minutes)
-    starts, ends = _naive_utc(req.start), _naive_utc(req.end)
-
-    with transaction() as cur:
-        cur.execute("SELECT wingspan_m FROM aircraft_type WHERE code = %s", (req.aircraft_type,))
-        aircraft = cur.fetchone()
-        if aircraft is None or req.end <= req.start:
-            raise ApiError("INVALID_INPUT", "Dados do pedido inválidos.")
-        cur.execute("SELECT id, name, apron, critical, category, max_wingspan_m FROM stand")
-        stands = cur.fetchall()
-        cur.execute(
-            "SELECT stand_id, occupied_from, occupied_to FROM stand_block "
-            "WHERE occupied_from < %s AND occupied_to > %s",
-            (ends + gap, starts),
-        )
-        blocks = [
-            solver.Block(r["stand_id"], _minutes(r["occupied_from"]), _minutes(r["occupied_to"]))
-            for r in cur.fetchall()
-        ]
-        cur.execute(
-            "SELECT stand_id FROM removed_assignment WHERE company = %s AND registration = %s",
-            (user.company, req.registration),
-        )
-        banned = frozenset(r["stand_id"] for r in cur.fetchall())
-
-    try:
-        ids = solver.propose(
-            [solver.StandInfo(s["id"], s["apron"], float(s["max_wingspan_m"])) for s in stands],
-            blocks,
-            solver.Flight(
-                id=req.registration,
-                wingspan_m=float(aircraft["wingspan_m"]),
-                start=_minutes(starts),
-                end=_minutes(ends + gap),
-                wanted=req.stand_id,
-                banned=banned,
-            ),
-        )
-    except solver.SolverError:
-        # Nothing was written, so failing cleanly costs the dispatcher only a retry.
-        raise ApiError("UNAVAILABLE", "Não foi possível calcular alternativas agora.") from None
-    by_id = {s["id"]: s for s in stands}
-    return [by_id[i] for i in ids]
 
 
 def _remove(user: CurrentUser, reservation_id: str) -> None:

@@ -1,0 +1,571 @@
+{
+ "turnaround_minutes": 30,
+ "aircraft": {
+  "ATR72": 27.05,
+  "E190": 28.72,
+  "A320": 35.8,
+  "A321": 35.8,
+  "B738": 35.8,
+  "B752": 38.05,
+  "B763": 47.57,
+  "A333": 60.3,
+  "B788": 60.12,
+  "B744": 64.4,
+  "B77W": 64.8
+ },
+ "stands": [
+  {
+   "id": "104",
+   "apron": "10",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "105",
+   "apron": "10",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "106",
+   "apron": "10",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "107",
+   "apron": "10",
+   "max_wingspan_m": 47.57
+  },
+  {
+   "id": "108",
+   "apron": "10",
+   "max_wingspan_m": 27.05
+  },
+  {
+   "id": "114",
+   "apron": "11",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "115",
+   "apron": "11",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "116",
+   "apron": "11",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "117",
+   "apron": "11",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "122",
+   "apron": "12",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "123",
+   "apron": "12",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "124",
+   "apron": "12",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "125",
+   "apron": "12",
+   "max_wingspan_m": 38.05
+  },
+  {
+   "id": "126",
+   "apron": "12",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "141",
+   "apron": "14",
+   "max_wingspan_m": 51.92
+  },
+  {
+   "id": "142",
+   "apron": "14",
+   "max_wingspan_m": 64
+  },
+  {
+   "id": "143",
+   "apron": "14",
+   "max_wingspan_m": 64
+  },
+  {
+   "id": "144",
+   "apron": "14",
+   "max_wingspan_m": 64
+  },
+  {
+   "id": "145",
+   "apron": "14",
+   "max_wingspan_m": 64
+  },
+  {
+   "id": "146",
+   "apron": "14",
+   "max_wingspan_m": 64.8
+  },
+  {
+   "id": "147",
+   "apron": "14",
+   "max_wingspan_m": 51.9
+  },
+  {
+   "id": "200",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "201",
+   "apron": "20",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "202",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "203",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "204",
+   "apron": "20",
+   "max_wingspan_m": 65
+  },
+  {
+   "id": "205",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "206",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "207",
+   "apron": "20",
+   "max_wingspan_m": 65
+  },
+  {
+   "id": "208",
+   "apron": "20",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "209",
+   "apron": "20",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "221",
+   "apron": "22",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "222",
+   "apron": "22",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "223",
+   "apron": "22",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "224",
+   "apron": "22",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "225",
+   "apron": "22",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "301",
+   "apron": "30",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "302",
+   "apron": "30",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "401",
+   "apron": "40",
+   "max_wingspan_m": 43.9
+  },
+  {
+   "id": "402",
+   "apron": "40",
+   "max_wingspan_m": 41.1
+  },
+  {
+   "id": "403",
+   "apron": "40",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "404",
+   "apron": "40",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "405",
+   "apron": "40",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "411",
+   "apron": "41",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "412",
+   "apron": "41",
+   "max_wingspan_m": 80
+  },
+  {
+   "id": "413",
+   "apron": "41",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "414",
+   "apron": "41",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "415",
+   "apron": "41",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "416",
+   "apron": "41",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "421",
+   "apron": "42",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "422",
+   "apron": "42",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "423",
+   "apron": "42",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "424",
+   "apron": "42",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "425",
+   "apron": "42",
+   "max_wingspan_m": 73.3
+  },
+  {
+   "id": "426",
+   "apron": "42",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "501",
+   "apron": "50",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "502",
+   "apron": "50",
+   "max_wingspan_m": 52
+  },
+  {
+   "id": "503",
+   "apron": "50",
+   "max_wingspan_m": 60.93
+  },
+  {
+   "id": "504",
+   "apron": "50",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "505",
+   "apron": "50",
+   "max_wingspan_m": 64
+  },
+  {
+   "id": "506",
+   "apron": "50",
+   "max_wingspan_m": 41.1
+  },
+  {
+   "id": "600",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "601",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "602",
+   "apron": "60",
+   "max_wingspan_m": 60.3
+  },
+  {
+   "id": "603",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "604",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "605",
+   "apron": "60",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "606",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "607",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "608",
+   "apron": "60",
+   "max_wingspan_m": 64.4
+  },
+  {
+   "id": "609",
+   "apron": "60",
+   "max_wingspan_m": 36
+  },
+  {
+   "id": "701",
+   "apron": "70",
+   "max_wingspan_m": 28.72
+  },
+  {
+   "id": "702",
+   "apron": "70",
+   "max_wingspan_m": 28.72
+  },
+  {
+   "id": "703",
+   "apron": "70",
+   "max_wingspan_m": 28.72
+  },
+  {
+   "id": "704",
+   "apron": "70",
+   "max_wingspan_m": 27.05
+  },
+  {
+   "id": "705",
+   "apron": "70",
+   "max_wingspan_m": 27.05
+  },
+  {
+   "id": "706",
+   "apron": "70",
+   "max_wingspan_m": 27.05
+  },
+  {
+   "id": "801",
+   "apron": "80",
+   "max_wingspan_m": 51.9
+  },
+  {
+   "id": "802",
+   "apron": "80",
+   "max_wingspan_m": 47.57
+  },
+  {
+   "id": "803",
+   "apron": "80",
+   "max_wingspan_m": 47.57
+  },
+  {
+   "id": "804",
+   "apron": "80",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "805",
+   "apron": "80",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "806",
+   "apron": "80",
+   "max_wingspan_m": 35.8
+  },
+  {
+   "id": "351",
+   "apron": "Temporary",
+   "max_wingspan_m": 65
+  }
+ ],
+ "reservations": [
+  {
+   "flight": "TP900",
+   "stand": "104",
+   "start": "2026-11-20T08:00",
+   "end": "2026-11-20T11:00"
+  },
+  {
+   "flight": "FR210",
+   "stand": "126",
+   "start": "2026-11-20T07:30",
+   "end": "2026-11-20T09:30"
+  },
+  {
+   "flight": "U2410",
+   "stand": "209",
+   "start": "2026-11-20T09:00",
+   "end": "2026-11-20T12:00"
+  },
+  {
+   "flight": "LH1180",
+   "stand": "221",
+   "start": "2026-11-20T06:00",
+   "end": "2026-11-20T08:00"
+  },
+  {
+   "flight": "TP300",
+   "stand": "104",
+   "start": "2026-11-21T08:00",
+   "end": "2026-11-21T12:00"
+  },
+  {
+   "flight": "TP301",
+   "stand": "105",
+   "start": "2026-11-21T08:00",
+   "end": "2026-11-21T12:00"
+  },
+  {
+   "flight": "TP302",
+   "stand": "106",
+   "start": "2026-11-21T08:00",
+   "end": "2026-11-21T12:00"
+  },
+  {
+   "flight": "TP303",
+   "stand": "107",
+   "start": "2026-11-21T08:00",
+   "end": "2026-11-21T12:00"
+  },
+  {
+   "flight": "TP304",
+   "stand": "108",
+   "start": "2026-11-21T08:00",
+   "end": "2026-11-21T12:00"
+  }
+ ],
+ "ana_removals": [
+  {
+   "flight": "TP7777",
+   "stand": "106"
+  },
+  {
+   "flight": "TP5678",
+   "stand": "104"
+  }
+ ],
+ "requests": [
+  {
+   "flight": "TP1000",
+   "aircraft": "A320",
+   "stand": "105",
+   "start": "2026-11-20T09:00",
+   "end": "2026-11-20T10:00",
+   "expected": "APPROVED",
+   "expected_rules": []
+  },
+  {
+   "flight": "TP1234",
+   "aircraft": "A320",
+   "stand": "104",
+   "start": "2026-11-20T09:00",
+   "end": "2026-11-20T10:00",
+   "expected": "REFUSED",
+   "expected_rules": [
+    "OCCUPIED"
+   ]
+  },
+  {
+   "flight": "TP0001",
+   "aircraft": "B77W",
+   "stand": "104",
+   "start": "2026-11-20T12:00",
+   "end": "2026-11-20T14:00",
+   "expected": "REFUSED",
+   "expected_rules": [
+    "TOO_SMALL"
+   ]
+  },
+  {
+   "flight": "TP7777",
+   "aircraft": "A320",
+   "stand": "106",
+   "start": "2026-11-20T09:00",
+   "end": "2026-11-20T10:00",
+   "expected": "REFUSED",
+   "expected_rules": [
+    "REMOVED_BY_ANA"
+   ]
+  },
+  {
+   "flight": "TP5678",
+   "aircraft": "A320",
+   "stand": "104",
+   "start": "2026-11-21T09:00",
+   "end": "2026-11-21T10:00",
+   "expected": "REFUSED",
+   "expected_rules": [
+    "OCCUPIED",
+    "REMOVED_BY_ANA"
+   ]
+  },
+  {
+   "flight": "TP4040",
+   "aircraft": "A320",
+   "stand": "999",
+   "start": "2026-11-20T09:00",
+   "end": "2026-11-20T10:00",
+   "expected": "REFUSED",
+   "expected_rules": [
+    "UNKNOWN_STAND"
+   ]
+  }
+ ]
+}

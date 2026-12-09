@@ -27,7 +27,7 @@ def test_new_account_is_locked_to_the_password_change(login, server):
     for path in ("/api/reservations", "/api/stands", "/api/notices", "/api/aircraft-types"):
         r = http.get(path)
         assert r.status_code == 403 and r.json()["code"] == "PASSWORD_CHANGE_REQUIRED", path
-    assert http.post("/api/reservations/suggestions", json={}).status_code in (400, 403)
+    assert http.post("/api/reservations", json={}).status_code in (400, 403)
 
 
 def test_changing_the_password_unlocks_the_account(login, server):

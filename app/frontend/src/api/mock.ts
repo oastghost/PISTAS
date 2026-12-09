@@ -143,7 +143,7 @@ function isFree(stand: Stand, input: StandRequest, company: string): boolean {
 }
 
 /**
- * Stand-in for the CSP solver: free stands the aircraft fits, same apron as the wanted stand
+ * Stand-in for the AI module: free stands the aircraft fits, same apron as the wanted stand
  * first, then the tightest fit so large stands stay free for large aircraft.
  */
 function proposals(input: StandRequest, company: string, wingspanM: number): Stand[] {
@@ -255,10 +255,18 @@ export const mockApi: Api = {
     const stand = STANDS.find((s) => s.id === input.standId)
     if (!stand) throw new ApiError('INVALID_INPUT', 'Stand desconhecido.')
     if (stand.maxWingspanM < aircraft.wingspanM) {
-      throw new ApiError('STAND_TOO_SMALL', `O ${stand.name} não aceita esta aeronave (limite ${stand.critical}).`)
+      throw new ApiError(
+        'STAND_TOO_SMALL',
+        `O ${stand.name} não aceita esta aeronave (limite ${stand.critical}).`,
+        proposals(input, company, aircraft.wingspanM),
+      )
     }
     if (!isFree(stand, input, company)) {
-      throw new ApiError('STAND_UNAVAILABLE', `O ${stand.name} não está disponível neste período.`)
+      throw new ApiError(
+        'STAND_UNAVAILABLE',
+        `O ${stand.name} não está disponível neste período.`,
+        proposals(input, company, aircraft.wingspanM),
+      )
     }
 
     const reservation: Reservation = {
@@ -278,16 +286,6 @@ export const mockApi: Api = {
     state = { ...state, reservations: [...state.reservations, reservation] }
     save()
     return reservation
-  },
-
-  async suggestStands(input) {
-    await delay()
-    const user = requireUser('despachante')
-    const aircraft = AIRCRAFT.find((a) => a.code === input.aircraftType)
-    if (!aircraft || Number.isNaN(Date.parse(input.start)) || Number.isNaN(Date.parse(input.end))) {
-      throw new ApiError('INVALID_INPUT', 'Dados do pedido inválidos.')
-    }
-    return proposals(input, user.company ?? '', aircraft.wingspanM)
   },
 
   async removeReservation(reservationId) {

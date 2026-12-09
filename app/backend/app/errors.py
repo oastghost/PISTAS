@@ -18,15 +18,17 @@ STATUS = {
 
 
 class ApiError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, **details):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.details = details  # extra JSON fields, e.g. the alternatives of a refused request
 
 
 async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(
-        status_code=STATUS.get(exc.code, 400), content={"code": exc.code, "message": exc.message}
+        status_code=STATUS.get(exc.code, 400),
+        content={"code": exc.code, "message": exc.message, **exc.details},
     )
 
 

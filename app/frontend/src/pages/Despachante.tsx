@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../api'
+import { ComboField } from '../components/ComboField'
 import { DateTimeField } from '../components/DateTimeField'
 import { ReservationTable } from '../components/ReservationTable'
 import { Timeline } from '../components/Timeline'
 import { useAuth } from '../auth'
-import { COMMON_ORIGINS, HOUR_MS, formatDateTime, formatTime, isIcao, isRegistration, matchesPrefix } from '../format'
+import { HOUR_MS, formatDateTime, formatTime, isIcao, isRegistration, matchesPrefix } from '../format'
 import { errorMessage, useLoad, usePlan } from '../hooks'
 import type { Reservation, Stand } from '../types'
 
@@ -33,7 +34,7 @@ export function Despachante() {
 
   const [flightNumber, setFlightNumber] = useState('')
   const [origin, setOrigin] = useState('')
-  const [aircraftType, setAircraftType] = useState('A320')
+  const [aircraftType, setAircraftType] = useState('')
   const [standId, setStandId] = useState('')
   const [start, setStart] = useState(nextHour)
   const [end, setEnd] = useState(() => nextHour() + HOUR_MS)
@@ -56,7 +57,6 @@ export function Despachante() {
   const stands = plan.data?.stands ?? []
   const fits = (s: Stand) => !aircraft || s.maxWingspanM >= aircraft.wingspanM
   const apronNames = [...new Set(stands.map((s) => s.apron))]
-  const wanted = stands.find((s) => s.id === standId)
 
   const prefixes = user?.flightPrefixes ?? []
 
@@ -114,13 +114,7 @@ export function Despachante() {
       plan.reload()
     } catch (err) {
       setError(errorMessage(err))
-      if (err instanceof ApiError && (err.code === 'STAND_UNAVAILABLE' || err.code === 'STAND_TOO_SMALL')) {
-        try {
-          setAlternatives(await api.suggestStands(request))
-        } catch {
-          setAlternatives(null)
-        }
-      }
+      if (err instanceof ApiError) setAlternatives(err.alternatives ?? null)
     } finally {
       setBusy(false)
     }
@@ -139,7 +133,6 @@ export function Despachante() {
 
   const mine = (plan.data?.reservations ?? []).filter((r) => r.company === user?.company)
   const standName = (id: string) => stands.find((s) => s.id === id)?.name ?? id
-  const tooSmall = wanted !== undefined && !fits(wanted)
 
   return (
     <>
@@ -211,19 +204,11 @@ export function Despachante() {
                   value={origin}
                   onChange={(e) => touch(setOrigin)(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
                   placeholder="LEMD"
-                  list="icao-origins"
                   required
                   maxLength={4}
                   autoComplete="off"
                   spellCheck={false}
                 />
-                <datalist id="icao-origins">
-                  {COMMON_ORIGINS.map(([code, name]) => (
-                    <option key={code} value={code}>
-                      {name}
-                    </option>
-                  ))}
-                </datalist>
               </label>
             </div>
             <span className="hint-line">
@@ -232,22 +217,30 @@ export function Despachante() {
                 : 'A sua companhia ainda não tem prefixo de voo. Peça à supervisão da ANA.'}
             </span>
 
-            <label className="field">
-              Tipo de aeronave
-              <select value={aircraftType} onChange={(e) => touch(setAircraftType)(e.target.value)}>
-                {(plan.data?.aircraft ?? []).map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.label}, categoria {a.category}
-                  </option>
-                ))}
-              </select>
-              {aircraft && (
+            <ComboField
+              label="Tipo de aeronave (código ICAO)"
+              value={aircraftType}
+              onChange={(v) => touch(setAircraftType)(v.toUpperCase())}
+              options={(plan.data?.aircraft ?? []).map((a) => ({
+                value: a.code,
+                label: a.label,
+                detail: `${a.wingspanM.toLocaleString('pt-PT')} m`,
+              }))}
+              placeholder="Escolher tipo, por exemplo A320"
+              maxLength={30}
+              emptyText="Nenhum tipo corresponde."
+            >
+              {aircraft ? (
                 <span className="hint">
-                  Envergadura {aircraft.wingspanM.toLocaleString('pt-PT')} m. {stands.filter(fits).length} de{' '}
-                  {stands.length} stands aceitam esta aeronave.
+                  {aircraft.label}, envergadura {aircraft.wingspanM.toLocaleString('pt-PT')} m.{' '}
+                  {stands.filter(fits).length} de {stands.length} stands aceitam esta aeronave.
+                </span>
+              ) : (
+                <span className="hint">
+                  {aircraftType ? 'Código desconhecido. ' : ''}Escreva o código do tipo ou o nome e escolha da lista.
                 </span>
               )}
-            </label>
+            </ComboField>
 
             <label className="field">
               Stand pretendido
@@ -258,9 +251,10 @@ export function Despachante() {
                     {stands
                       .filter((s) => s.apron === apron)
                       .map((s) => (
-                        <option key={s.id} value={s.id} disabled={!fits(s)}>
+                        // Not blocked: the AI module is the one that refuses a stand that is too small.
+                        <option key={s.id} value={s.id}>
                           {s.name}, {s.critical}
-                          {fits(s) ? '' : ' (não aceita esta aeronave)'}
+                          {fits(s) ? '' : ' (pequeno para esta aeronave)'}
                         </option>
                       ))}
                   </optgroup>
@@ -313,11 +307,6 @@ export function Despachante() {
               </label>
             )}
 
-            {tooSmall && (
-              <p className="msg error" role="alert">
-                O {wanted.name} não aceita esta aeronave. Escolha outro stand ou outro tipo de aeronave.
-              </p>
-            )}
             {error && (
               <p className="msg error" role="alert">
                 {error}
@@ -354,7 +343,7 @@ export function Despachante() {
             )}
 
             <div className="form-actions">
-              <button className="primary" disabled={busy || plan.loading || !standId || tooSmall}>
+              <button className="primary" disabled={busy || plan.loading || !aircraft || !standId}>
                 {busy ? 'A enviar…' : 'Pedir stand'}
               </button>
             </div>
@@ -374,7 +363,6 @@ export function Despachante() {
               reservations={plan.data.reservations}
               highlightCompany={user?.company}
               pickedStandId={standId}
-              canPick={fits}
               onPickStand={(s) => touch(setStandId)(s.id)}
             />
           )}

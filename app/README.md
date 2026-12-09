@@ -57,6 +57,8 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
+Tipos de aeronave: os 11 de `db/seed/aircraft_types.json` mais os de `db/seed/aircraft_types_extra.json`, gerado por `backend/scripts/import_aircraft.py` a partir de [whatisflying-db](https://github.com/laegsgaardTroels/whatisflying-db) (licença ODbL 1.0). As falhas e os valores errados dessa fonte são corrigidos em `db/seed/aircraft_corrections.json`, com a origem de cada um. Os valores são indicativos, não servem para operação real.
+
 Contas criadas pelo seed (todas com a palavra-passe `SEED_PASSWORD` do `.env`):
 `tap`, `tap2`, `easyjet`, `easyjet2` (despachantes), `ana`, `ana2`, `ana3` (operadores ANA), `supervisor` (supervisão ANA, gere companhias e contas, ver `04_Documentacao_Tecnica/contas-e-companhias.md`), `atc` (controlador), `menzies`, `portway` (ground handlers).
 Não existe registo de utilizadores na aplicação.
