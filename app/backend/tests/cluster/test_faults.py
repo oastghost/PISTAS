@@ -1,4 +1,4 @@
-"""Fault tests T1 to T8 from CLAUDE.md section 11, against the real Docker stack.
+"""Fault tests T1 to T8, against the real Docker stack.
 
 A database node "crash" is `docker kill` (no goodbye to the cluster). `docker stop` is a clean
 shutdown: the node leaves the cluster in an orderly way and the others keep quorum, even down to
@@ -208,7 +208,7 @@ def test_t8_ana_removal_with_a_node_down(tap, ana):
     assert len(notices) == 1 and "114" in notices[0]["message"]
 
 
-# Extra: the login rate limit at nginx (CLAUDE.md section 7).
+# Extra: the login rate limit at nginx.
 def test_login_is_rate_limited_by_nginx():
     c = httpx.Client(base_url=URL, verify=False, timeout=10)
     codes = [
