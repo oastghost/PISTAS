@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-PT">
+<meta charset="utf-8">
+<title>A PISTAS: teste com utilizadores</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 14mm 14mm; }
+  body { font: 10pt/1.35 Arial, Helvetica, sans-serif; color: #111; margin: 0; }
+  h1 { font-size: 15pt; color: #1f5c99; margin: 0 0 6px; }
+  h2 { font-size: 11.5pt; color: #1f5c99; margin: 12px 0 4px; }
+  p { margin: 4px 0; }
+  ul, ol { margin: 4px 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  th, td { border: 1px solid #888; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #e8e8e8; }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  .write { height: 40px; }
+  .big { height: 62px; }
+  code { font-family: Consolas, monospace; }
+</style>
+
+<section class="page">
+  <h1>A PISTAS: guião do teste com utilizadores</h1>
+  <p><b>Duração:</b> 15 minutos por pessoa. <b>Pessoas:</b> 2 a 3. Esta página é para quem conduz o teste.</p>
+
+  <h2>Antes de cada pessoa</h2>
+  <ul>
+    <li>Abrir <code>https://localhost:8443</code> (aceitar o aviso do certificado de desenvolvimento).</li>
+    <li>Separador 1: entrar como <code>tap</code>. É este que a pessoa usa.</li>
+    <li>Separador 2: entrar como <code>ana</code>. Só quem conduz o usa, na tarefa 4.</li>
+    <li>A palavra-passe é a <code>SEED_PASSWORD</code> do ficheiro <code>app/.env</code>.</li>
+    <li>Cada pessoa usa o seu dia e as suas matrículas, para os testes não se misturarem:</li>
+  </ul>
+  <table>
+    <tr><th>Pessoa</th><th>Dia a escolher</th><th>Matrícula 1</th><th>Matrícula 2</th><th>Matrículas dos Boeing</th></tr>
+    <tr><td>P1</td><td>amanhã</td><td><code>CS-AAA</code></td><td><code>CS-AAB</code></td><td><code>CS-AAC</code>, <code>CS-AAD</code></td></tr>
+    <tr><td>P2</td><td>depois de amanhã</td><td><code>CS-BBA</code></td><td><code>CS-BBB</code></td><td><code>CS-BBC</code>, <code>CS-BBD</code></td></tr>
+    <tr><td>P3</td><td>daqui a três dias</td><td><code>CS-CCA</code></td><td><code>CS-CCB</code></td><td><code>CS-CCC</code>, <code>CS-CCD</code></td></tr>
+  </table>
+  <p>Voo de chegada: <code>TP101</code>, <code>TP102</code>, e por aí fora. Origem: <code>LEMD</code>. Sem assistência em terra.</p>
+
+  <h2>O que dizer à pessoa (ler em voz alta)</h2>
+  <p>«Num aeroporto, um <b>stand</b> é o lugar onde um avião estaciona. Vais fazer de <b>despachante</b>: a pessoa de uma
+  companhia aérea que pede um lugar para cada avião que vai chegar. A <b>ANA</b> é a empresa que gere o aeroporto e pode
+  retirar um lugar já atribuído. Cada avião tem uma <b>matrícula</b>, como a de um carro. Não estás a ser avaliado: quem
+  está a ser testada é a aplicação. Vai dizendo em voz alta o que estás a pensar.»</p>
+
+  <h2>Como conduzir</h2>
+  <ul>
+    <li>Ler a tarefa, começar a cronometrar, parar quando a pessoa disser que acabou ou desistir.</li>
+    <li>Não ajudar. Se tiver de ajudar, anotar em «o que aconteceu».</li>
+    <li>Escrever o que aconteceu mesmo, também os erros e as hesitações. Pedir a nota de 1 a 5 no fim de cada tarefa
+      (1 = muito difícil, 5 = muito fácil).</li>
+  </ul>
+
+  <h2>Resultado esperado de cada tarefa (não mostrar à pessoa)</h2>
+  <table>
+    <tr><th>Tarefa</th><th>Resultado esperado</th></tr>
+    <tr><td>1</td><td>«Pedido aprovado» e a reserva aparece em «Os meus pedidos».</td></tr>
+    <tr><td>2</td><td>Recusa: «O Stand 105 não está disponível neste período.» Alternativas, por esta ordem: 104, 106, 107, 126, 209.</td></tr>
+    <tr><td>3</td><td>Um clique em «Pedir este stand» e «Pedido aprovado» no Stand 104.</td></tr>
+    <tr><td>4</td><td>Aviso da ANA no topo. Novo pedido recusado: o Stand 105 «foi retirado a esta aeronave pela ANA», com alternativas.</td></tr>
+    <tr><td>5</td><td>Primeiro pedido aprovado. Segundo recusado, com alternativas só de stands grandes: 207, 146, 351, 425, 412.</td></tr>
+  </table>
+  <p>As alternativas esperadas supõem que mais ninguém reservou stands nesse dia. Se aparecerem outras, anotar quais.</p>
+</section>
+
+<section>
+  <h1>Ficha de registo</h1>
+  <table>
+    <tr><th style="width:18%">Pessoa (P1, P2, P3)</th><td></td><th style="width:18%">Data e hora</th><td></td></tr>
+    <tr><th>Ocupação / curso</th><td></td><th>Percebe de aviação?</th><td>Não / Um pouco / Sim</td></tr>
+  </table>
+  <p>A pessoa aceita que as respostas entrem no relatório, sem o nome: Sim / Não</p>
+
+  <table>
+    <tr><th style="width:36%">Tarefa (ler à pessoa)</th><th style="width:30%">O que aconteceu</th><th style="width:10%">Tempo</th><th style="width:9%">Nota 1-5</th><th>Comentários</th></tr>
+    <tr class="big"><td><b>1.</b> Chega um Airbus A320 (código A320) com a matrícula 1, no teu dia, das 10:00 às 11:00. Pede o Stand 105.</td><td></td><td></td><td></td><td></td></tr>
+    <tr class="big"><td><b>2.</b> Chega outro A320, matrícula 2, no mesmo dia e à mesma hora. O piloto prefere o Stand 105. Pede-o.</td><td></td><td></td><td></td><td></td></tr>
+    <tr class="big"><td><b>3.</b> Resolve a situação: arranja um lugar para esse segundo avião.</td><td></td><td></td><td></td><td></td></tr>
+    <tr class="big"><td><b>4.</b> <i>(quem conduz remove na ANA a reserva da matrícula 1; a pessoa recarrega a página)</i> Lê o que mudou. Depois tenta pedir de novo o Stand 105 para esse avião, das 12:00 às 13:00, e arranja-lhe lugar.</td><td></td><td></td><td></td><td></td></tr>
+    <tr class="big"><td><b>5.</b> Chegam dois Boeing 777-300ER (código B77W) no teu dia, das 14:00 às 16:00, e os dois querem o Stand 204. Arranja lugar para ambos.</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>Perguntas finais</h2>
+  <table>
+    <tr class="write"><td style="width:45%">Quando um pedido foi recusado, percebeste porquê? O que dizia?</td><td></td></tr>
+    <tr class="write"><td>Os stands propostos fizeram sentido? Porque achas que o primeiro era o primeiro?</td><td></td></tr>
+    <tr class="write"><td>Confiavas na proposta ou ias confirmar à mão?</td><td></td></tr>
+    <tr class="write"><td>O que mudavas na aplicação?</td><td></td></tr>
+    <tr><td>Nota geral, de 1 a 5</td><td></td></tr>
+  </table>
+</section>
+</html>

@@ -1,0 +1,8 @@
+Day used: 2038-05-21, 10:00 to 11:00 UTC
+1. Book stand 105
+  HTTP 201 {"standId": "105", "registration": "CS-DMA", "status": "approved"}
+2. Another aircraft asks for the same stand and time
+  HTTP 409 {"code": "STAND_UNAVAILABLE", "message": "O Stand 105 não está disponível neste período.", "violated": ["OCCUPIED"], "alternatives": ["104", "106", "107", "126", "209"]}
+3. Accept the first alternative (104)
+  HTTP 201 {"standId": "104", "registration": "CS-DMB", "status": "approved"}
+Flow OK

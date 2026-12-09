@@ -1,0 +1,44 @@
+
+== measured_at
+  "2026-12-09T20:47"
+
+== machine
+  {"python": "3.14.3", "system": "Windows-11-10.0.26300-SP0", "cpus": 20}
+
+== module_times
+  {"occupied_percent": 0, "reservations": 0, "proposals": 5, "stands_tested": 12, "verify": {"n": 2000, "median_ms": 0.005, "p95_ms": 0.009, "max_ms": 4.493}, "alternatives": {"n": 1000, "median_ms": 0.054, "p95_ms": 0.103, "max_ms": 2.578}}
+  {"occupied_percent": 25, "reservations": 21, "proposals": 5, "stands_tested": 13, "verify": {"n": 2000, "median_ms": 0.005, "p95_ms": 0.01, "max_ms": 1.798}, "alternatives": {"n": 1000, "median_ms": 0.063, "p95_ms": 0.12, "max_ms": 2.064}}
+  {"occupied_percent": 50, "reservations": 42, "proposals": 5, "stands_tested": 15, "verify": {"n": 2000, "median_ms": 0.007, "p95_ms": 0.015, "max_ms": 1.166}, "alternatives": {"n": 1000, "median_ms": 0.075, "p95_ms": 0.148, "max_ms": 1.577}}
+  {"occupied_percent": 75, "reservations": 63, "proposals": 5, "stands_tested": 22, "verify": {"n": 2000, "median_ms": 0.007, "p95_ms": 0.013, "max_ms": 1.907}, "alternatives": {"n": 1000, "median_ms": 0.102, "p95_ms": 0.139, "max_ms": 0.34}}
+  {"occupied_percent": 100, "reservations": 84, "proposals": 0, "stands_tested": 83, "verify": {"n": 2000, "median_ms": 0.008, "p95_ms": 0.009, "max_ms": 4.55}, "alternatives": {"n": 1000, "median_ms": 0.292, "p95_ms": 0.324, "max_ms": 4.196}}
+
+== fill_up
+  {"wanted": "105", "aircraft": "A320", "stands_that_fit": 77, "aircraft_placed": 77, "first_ten": ["105", "104", "106", "107", "126", "209", "221", "416", "421", "423"], "same_apron_available": 4, "fewer_than_five_offered_from_arrival": 74}
+  {"wanted": "204", "aircraft": "B77W", "stands_that_fit": 6, "aircraft_placed": 6, "first_ten": ["204", "207", "146", "351", "425", "412"], "same_apron_available": 2, "fewer_than_five_offered_from_arrival": 3}
+  {"wanted": "142", "aircraft": "A320", "stands_that_fit": 77, "aircraft_placed": 77, "first_ten": ["142", "147", "141", "143", "144", "145", "146", "126", "209", "221"], "same_apron_available": 7, "fewer_than_five_offered_from_arrival": 74}
+
+== ana_removals
+  {"rounds": 20, "removed_in_order": ["105", "104", "106", "107", "126", "209", "221", "416", "421", "423", "804", "805", "806", "200", "202", "203", "205", "206", "208", "222"], "other_aircraft_still_allowed_on_105": true}
+
+== no_stand_left
+  {"aircraft": "B77W", "stands_that_fit": ["146", "204", "207", "412", "425", "351"], "approved": false, "violated": ["OCCUPIED"], "proposals": [], "stands_tested": 83}
+
+== random_scenarios
+  {"scenarios": 2000, "same_answer_as_oracle": 2000, "proposals_checked": 9602, "proposals_valid": 9602, "number_of_proposals": {"0": 8, "1": 22, "2": 32, "3": 64, "4": 46, "5": 1828}, "first_proposal_in_wanted_apron_percent": 67.4}
+
+== policies
+  {"flights_per_day": 200, "policy": "module", "days": 100, "refused_first_per_day": 52.3, "without_stand_per_day": 0.35, "large_without_stand_percent": 0.89, "moved_within_apron_percent": 79.9, "small_on_large_stand_percent": 15.8}
+  {"flights_per_day": 200, "policy": "tightest_fit", "days": 100, "refused_first_per_day": 50.1, "without_stand_per_day": 0.27, "large_without_stand_percent": 0.68, "moved_within_apron_percent": 16.5, "small_on_large_stand_percent": 0.0}
+  {"flights_per_day": 200, "policy": "first_free", "days": 100, "refused_first_per_day": 50.8, "without_stand_per_day": 0.35, "large_without_stand_percent": 0.89, "moved_within_apron_percent": 9.8, "small_on_large_stand_percent": 8.8}
+  {"flights_per_day": 350, "policy": "module", "days": 100, "refused_first_per_day": 146.3, "without_stand_per_day": 3.69, "large_without_stand_percent": 5.3, "moved_within_apron_percent": 69.8, "small_on_large_stand_percent": 13.7}
+  {"flights_per_day": 350, "policy": "tightest_fit", "days": 100, "refused_first_per_day": 139.7, "without_stand_per_day": 2.49, "large_without_stand_percent": 3.59, "moved_within_apron_percent": 17.6, "small_on_large_stand_percent": 0.0}
+  {"flights_per_day": 350, "policy": "first_free", "days": 100, "refused_first_per_day": 142.9, "without_stand_per_day": 3.74, "large_without_stand_percent": 5.36, "moved_within_apron_percent": 10.1, "small_on_large_stand_percent": 14.4}
+  {"flights_per_day": 500, "policy": "module", "days": 100, "refused_first_per_day": 269.2, "without_stand_per_day": 17.99, "large_without_stand_percent": 15.46, "moved_within_apron_percent": 58.3, "small_on_large_stand_percent": 11.1}
+  {"flights_per_day": 500, "policy": "tightest_fit", "days": 100, "refused_first_per_day": 258.7, "without_stand_per_day": 11.74, "large_without_stand_percent": 10.47, "moved_within_apron_percent": 19.5, "small_on_large_stand_percent": 0.0}
+  {"flights_per_day": 500, "policy": "first_free", "days": 100, "refused_first_per_day": 264.8, "without_stand_per_day": 18.91, "large_without_stand_percent": 16.45, "moved_within_apron_percent": 9.2, "small_on_large_stand_percent": 12.7}
+
+== http_times
+  {"case": "approved", "n": 100, "median_ms": 30.639, "p95_ms": 38.017, "max_ms": 48.063}
+  {"case": "refused, airport almost empty", "n": 100, "median_ms": 26.964, "p95_ms": 29.817, "max_ms": 44.733}
+  {"case": "refused, 63 of 84 stands taken", "n": 100, "median_ms": 30.925, "p95_ms": 38.339, "max_ms": 43.546}
+  {"case": "refused, no stand left (B777)", "n": 100, "median_ms": 29.334, "p95_ms": 38.168, "max_ms": 52.281}

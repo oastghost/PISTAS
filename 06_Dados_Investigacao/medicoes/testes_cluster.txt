@@ -1,0 +1,21 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Users\msude\WebstormProjects\PISTAS\app\backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1
+collected 12 items
+
+tests\cluster\test_email_scale.py 
+T9: 150 reports -> 600 e-mails, all delivered once.
+    report latency p50 113 ms, p95 2270 ms, 30 reports/s accepted
+    delivered by backend:
+backend1	272
+backend2	141
+backend3	187
+.
+T10: 150 reports accepted with the mail server down (max 2.21 s), 600 e-mails delivered once after it returned.
+.
+tests\cluster\test_faults.py ..T3 status codes: [201, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409]
+........
+
+======================= 12 passed in 1038.65s (0:17:18) =======================
