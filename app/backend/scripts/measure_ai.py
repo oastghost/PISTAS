@@ -141,9 +141,7 @@ def fill_up(wanted: str, aircraft: str) -> dict:
         "same_apron_available": sum(
             db["stands"][i]["apron"] == db["stands"][wanted]["apron"] for i in fits(db, aircraft)
         ),
-        "fewer_than_five_offered_from_arrival": next(
-            (n + 2 for n, k in enumerate(offered) if k < 5), None
-        ),
+        "fewer_than_five_offered_from_arrival": next((n + 2 for n, k in enumerate(offered) if k < 5), None),
     }
 
 
@@ -217,9 +215,7 @@ def _order(policy: str, request: dict, db: dict) -> list[str]:
         ordered = sorted(stands)
     else:  # tightest_fit: wingspan first, apron second
         apron = stands[request["stand"]]["apron"]
-        ordered = sorted(
-            stands, key=lambda i: (stands[i]["max_wingspan_m"], stands[i]["apron"] != apron, i)
-        )
+        ordered = sorted(stands, key=lambda i: (stands[i]["max_wingspan_m"], stands[i]["apron"] != apron, i))
     for stand in ordered:
         if stand != request["stand"] and stand_request.valid_stand(stand, request, db):
             return [stand]
@@ -306,8 +302,20 @@ def _clear_http_data() -> None:
         "DELETE FROM reservation WHERE starts_at >= '2035-01-01' AND starts_at < '2037-01-01';"
     )
     subprocess.run(
-        ["docker", "compose", "exec", "-T", "-e", "MYSQL_PWD", "galera1",
-         "mariadb", "-uroot", "pistas", "-e", sql],
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "-e",
+            "MYSQL_PWD",
+            "galera1",
+            "mariadb",
+            "-uroot",
+            "pistas",
+            "-e",
+            sql,
+        ],
         cwd=ROOT,
         env={**os.environ, "MYSQL_PWD": password},
         check=True,

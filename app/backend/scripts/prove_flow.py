@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.config import get_settings  # noqa: E402
+from app.config import get_settings
 
 URL = "https://localhost:8443"
 START = datetime(2032, 1, 1, 10, tzinfo=UTC) + timedelta(days=random.randrange(3000))

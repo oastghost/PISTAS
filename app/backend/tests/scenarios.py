@@ -36,9 +36,7 @@ def random_snapshot(rng: random.Random, reservations: int, removals: int = 3) ->
             i: {"apron": s["apron"], "max_wingspan_m": float(s["max_wingspan_m"])} for i, s in STANDS.items()
         },
         "reservations": booked,
-        "ana_removals": [
-            {"registration": "CS-TNP", "stand": i} for i in rng.sample(list(STANDS), removals)
-        ],
+        "ana_removals": [{"registration": "CS-TNP", "stand": i} for i in rng.sample(list(STANDS), removals)],
     }
 
 

@@ -36,14 +36,22 @@ def convert(rows, known: set[str], corrections=()) -> list[dict]:
         if code not in types or wingspan > types[code]["wingspan_m"]:
             maker, name = (row.get("manufacturer") or "").strip(), (row.get("name") or "").strip()
             label = name if name.lower().startswith(maker.lower()) else f"{maker} {name}"
-            types[code] = {"code": code, "label": label.strip()[:40] or code,
-                           "category": category(wingspan), "wingspan_m": wingspan}
+            types[code] = {
+                "code": code,
+                "label": label.strip()[:40] or code,
+                "category": category(wingspan),
+                "wingspan_m": wingspan,
+            }
     for fix in corrections:
         code, wingspan = fix["code"], fix["wingspan_m"]
         if code not in known:
             label = types.get(code, fix)["label"]
-            types[code] = {"code": code, "label": label,
-                           "category": category(wingspan), "wingspan_m": wingspan}
+            types[code] = {
+                "code": code,
+                "label": label,
+                "category": category(wingspan),
+                "wingspan_m": wingspan,
+            }
     return [types[code] for code in sorted(types)]
 
 
@@ -60,7 +68,8 @@ def main(source: str) -> None:
     corrections = json.loads((SEED / "aircraft_corrections.json").read_text(encoding="utf-8"))
     types = convert(rows, set(curated), corrections)
     (SEED / "aircraft_types_extra.json").write_text(
-        json.dumps(types, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        json.dumps(types, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(f"{len(rows)} rows read, {len(types)} types added to the {len(curated)} already there")
 
 
