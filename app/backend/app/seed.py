@@ -13,20 +13,37 @@ from .security import hash_password
 
 SEED_DIR = ROOT / "db" / "seed"
 
-# username, display name, role, company, e-mail. Companies, handlers and addresses are simulated
-# (.test is a reserved domain). Every account with role ana gets the report alerts.
+# username, display name, role, company. The airlines' and handlers' staff are simulated.
 ACCOUNTS = [
-    ("tap", "Despachante TAP", "despachante", "TAP", "tap@pistas.test"),
-    ("tap2", "Despachante TAP (turno 2)", "despachante", "TAP", "tap2@pistas.test"),
-    ("easyjet", "Despachante easyJet", "despachante", "easyJet", "easyjet@pistas.test"),
-    ("easyjet2", "Despachante easyJet (turno 2)", "despachante", "easyJet", "easyjet2@pistas.test"),
-    ("supervisor", "Supervisão ANA", "ana_supervisor", None, "supervisor@pistas.test"),
-    ("ana", "Operações ANA", "ana", None, "ana@pistas.test"),
-    ("ana2", "Operações ANA (turno 2)", "ana", None, "ana2@pistas.test"),
-    ("ana3", "Operações ANA (piquete)", "ana", None, "ana3@pistas.test"),
-    ("atc", "Controlador de tráfego", "controlador", None, "atc@pistas.test"),
-    ("menzies", "Menzies", "handler", "Menzies", "menzies@pistas.test"),
-    ("portway", "Portway", "handler", "Portway", "portway@pistas.test"),
+    ("tap", "Despachante TAP", "despachante", "TAP"),
+    ("tap2", "Despachante TAP (turno 2)", "despachante", "TAP"),
+    ("easyjet", "Despachante easyJet", "despachante", "easyJet"),
+    ("easyjet2", "Despachante easyJet (turno 2)", "despachante", "easyJet"),
+    ("supervisor", "Supervisão ANA", "ana_supervisor", None),
+    ("ana", "Operações ANA", "ana", None),
+    ("ana2", "Operações ANA (turno 2)", "ana", None),
+    ("ana3", "Operações ANA (piquete)", "ana", None),
+    ("atc", "Controlador de tráfego", "controlador", None),
+    ("menzies", "Menzies", "handler", "Menzies"),
+    ("portway", "Portway", "handler", "Portway"),
+    ("omni", "Omni Handling", "handler", "Omni Handling"),
+    ("safeport", "Safeport", "handler", "Safeport"),
+    ("execujet", "Execujet", "handler", "Execujet"),
+    ("gestavia", "Gestavia", "handler", "Gestavia"),
+    ("blueaviation", "Blue Aviation", "handler", "Blue Aviation"),
+]
+
+# Companies licensed by ANAC for third-party ramp handling (category 5) at LPPT, from the ANAC list
+# of 26/10/2026. Menzies is the trade name of SPdH. True = licensed only for aircraft up to 10 t
+# MTOW or 20 seats (see db/seed/light_aircraft.json).
+HANDLING_COMPANIES = [
+    ("Menzies", False),
+    ("Portway", False),
+    ("Omni Handling", True),
+    ("Safeport", True),
+    ("Execujet", True),
+    ("Gestavia", True),
+    ("Blue Aviation", True),
 ]
 
 
@@ -61,6 +78,15 @@ def seed(password: str, **connection_overrides) -> None:
                     "wingspan_m=VALUES(wingspan_m)",
                     a,
                 )
+            light = json.loads((SEED_DIR / "light_aircraft.json").read_text(encoding="utf-8"))["codes"]
+            cur.execute("UPDATE aircraft_type SET light = 0")
+            cur.executemany("UPDATE aircraft_type SET light = 1 WHERE code = %s", [(c,) for c in light])
+            for name, light_only in HANDLING_COMPANIES:
+                cur.execute(
+                    "INSERT INTO handling_company (name, light_aircraft_only) VALUES (%s, %s) "
+                    "ON DUPLICATE KEY UPDATE light_aircraft_only = VALUES(light_aircraft_only)",
+                    (name, int(light_only)),
+                )
             for airline in sorted({a[3] for a in ACCOUNTS if a[2] == "despachante"}):
                 cur.execute("INSERT IGNORE INTO airline (name) VALUES (%s)", (airline,))
             for airline, prefixes in AIRLINE_PREFIXES.items():
@@ -69,13 +95,13 @@ def seed(password: str, **connection_overrides) -> None:
                         "INSERT IGNORE INTO airline_prefix (prefix, airline) VALUES (%s, %s)",
                         (prefix, airline),
                     )
-            for username, name, role, company, email in ACCOUNTS:
+            for username, name, role, company in ACCOUNTS:
                 cur.execute(
-                    "INSERT INTO app_user (username, password_hash, name, email, role, company) "
-                    "VALUES (%s, %s, %s, %s, %s, %s) "
+                    "INSERT INTO app_user (username, password_hash, name, role, company) "
+                    "VALUES (%s, %s, %s, %s, %s) "
                     "ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash), name=VALUES(name), "
-                    "email=VALUES(email), role=VALUES(role), company=VALUES(company)",
-                    (username, hash_password(password), name, email, role, company),
+                    "role=VALUES(role), company=VALUES(company)",
+                    (username, hash_password(password), name, role, company),
                 )
         conn.commit()
     finally:

@@ -4,7 +4,6 @@ Real HTTP matters for the concurrency tests: they must go through the same path 
 Needs the dev database running (docker compose up -d db) and a filled-in .env.
 """
 
-import zlib
 import os
 import socket
 import threading
@@ -84,7 +83,6 @@ def clean_reservations(server):
     conn = connect(autocommit=True)
     with conn.cursor() as cur:
         for table in (
-            "email_outbox",
             "notice_read",
             "notice",
             "report",

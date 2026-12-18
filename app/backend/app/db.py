@@ -36,7 +36,7 @@ def _mark_bad(host: str) -> None:
     _bad_until[host] = time.monotonic() + BAD_NODE_SECONDS
 
 
-def connect(database: str | None = None, **overrides) -> pymysql.Connection:
+def connect(**overrides) -> pymysql.Connection:
     """Connects to the first node that answers a query. A node that lost quorum accepts the
     connection but refuses every statement, so the probe is what tells it apart."""
     s = get_settings()
@@ -44,7 +44,7 @@ def connect(database: str | None = None, **overrides) -> pymysql.Connection:
         "port": s.db_port,
         "user": s.db_user,
         "password": s.db_password,
-        "database": s.db_name if database is None else database,
+        "database": s.db_name,
         "charset": "utf8mb4",
         "cursorclass": DictCursor,
         "autocommit": False,

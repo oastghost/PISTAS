@@ -30,16 +30,6 @@ class Settings(BaseSettings):
     # Placeholder. The real number must come from ANA before delivery.
     ana_phone: str = "913 560 661"
 
-    # E-mail alerts to ANA. Empty smtp_host switches them off (no outbox rows, no worker).
-    smtp_host: str = ""
-    smtp_port: int = 1025
-    smtp_user: str = ""
-    smtp_password: str = ""
-    smtp_starttls: bool = False
-    mail_from: str = "pistas@localhost"
-    mail_max_attempts: int = 6
-    mail_poll_seconds: float = 5.0
-
     cors_origins: str = "http://localhost:5173"
 
     # Password for the seeded staff accounts, see app/seed.py.

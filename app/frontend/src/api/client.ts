@@ -1,4 +1,6 @@
 import type {
+  HandlingCompany,
+  HandlingCompanyAdmin,
   AircraftType,
   Airline,
   AuditEntry,
@@ -6,6 +8,7 @@ import type {
   NewAccount,
   Notice,
   Report,
+  ReportDecision,
   Reservation,
   Stand,
   StandRequest,
@@ -50,7 +53,7 @@ export interface Api {
 
   listStands(): Promise<Stand[]>
   listAircraftTypes(): Promise<AircraftType[]>
-  listHandlers(): Promise<string[]>
+  listHandlers(): Promise<HandlingCompany[]>
   listReservations(): Promise<Reservation[]>
 
   /**
@@ -67,12 +70,16 @@ export interface Api {
 
   createReport(reservationId: string, text: string): Promise<Report>
   listReports(): Promise<Report[]>
+  /** ANA only. 'removed' also removes the allocation and warns the airline. Decided once. */
+  decideReport(reportId: string, decision: ReportDecision): Promise<Report>
 
   // Supervisor only: airlines and accounts. The backend refuses every other role.
   listAirlines(): Promise<Airline[]>
   createAirline(name: string, prefixes: string[]): Promise<Airline>
   addAirlinePrefix(name: string, prefix: string): Promise<Airline>
   removeAirlinePrefix(name: string, prefix: string): Promise<Airline>
+  listHandlingCompanies(): Promise<HandlingCompanyAdmin[]>
+  createHandlingCompany(name: string, lightAircraftOnly: boolean): Promise<HandlingCompanyAdmin>
   listAccounts(): Promise<ManagedAccount[]>
   createAccount(input: NewAccount): Promise<ManagedAccount>
   updateAccount(id: string, change: { active?: boolean; password?: string }): Promise<ManagedAccount>

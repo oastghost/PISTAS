@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api'
+import { ReportTable } from '../components/ReportTable'
 import { ReservationTable } from '../components/ReservationTable'
 import { Timeline } from '../components/Timeline'
-import { errorMessage, usePlan } from '../hooks'
+import { errorMessage, useLoad, usePlan } from '../hooks'
 import type { Reservation } from '../types'
 
 export function Controlador() {
   const plan = usePlan()
+  // Polled so the controller sees ANA's decision without reloading the page.
+  const reports = useLoad(() => api.listReports(), 5000)
   const [selected, setSelected] = useState<Reservation | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -23,6 +26,7 @@ export function Controlador() {
       await api.createReport(selected.id, text)
       setText('')
       setSent(true)
+      reports.reload()
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -68,7 +72,7 @@ export function Controlador() {
               )}
               {sent && (
                 <p className="msg ok" role="status">
-                  <strong>Reporte enviado.</strong> A ANA vai receber a descrição.
+                  <strong>Reporte enviado.</strong> A ANA decide se remove a alocação ou a mantém.
                 </p>
               )}
               <div className="form-actions">
@@ -96,7 +100,9 @@ export function Controlador() {
               stands={plan.data.stands}
               aircraft={plan.data.aircraft}
               empty="Não há alocações."
+              showRequester
             />
+            <ReportTable title="Reportes enviados" reports={reports.data ?? []} stands={plan.data.stands} />
           </div>
         </div>
       )}

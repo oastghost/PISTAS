@@ -3,10 +3,13 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { formatDateTime, ROLE_LABEL } from '../format'
 import { errorMessage, useLoad } from '../hooks'
-import type { ManagedAccount } from '../types'
+import type { ManagedAccount, ManagedRole } from '../types'
 
 const ACTION_LABEL: Record<string, string> = {
   airline_created: 'Companhia criada',
+  handling_company_created: 'Empresa de assistência criada',
+  report_removed: 'Reporte: alocação removida',
+  report_kept: 'Reporte: alocação mantida',
   user_created: 'Conta criada',
   user_disabled: 'Conta desativada',
   user_enabled: 'Conta reativada',
@@ -19,11 +22,19 @@ const ACTION_LABEL: Record<string, string> = {
   login_failed: 'Início de sessão falhado',
 }
 
-const MANAGED: ManagedAccount['role'][] = ['despachante', 'ana']
+const MANAGED: ManagedAccount['role'][] = ['despachante', 'ana', 'controlador', 'handler']
+
+const ROLE_OPTIONS: { value: ManagedRole; label: string }[] = [
+  { value: 'despachante', label: 'Despachante de uma companhia' },
+  { value: 'ana', label: 'Operador da ANA' },
+  { value: 'controlador', label: 'Controlador de tráfego' },
+  { value: 'handler', label: 'Assistência em terra (handling)' },
+]
 
 export function Contas() {
   const { user } = useAuth()
   const airlines = useLoad(() => api.listAirlines())
+  const handling = useLoad(() => api.listHandlingCompanies())
   const accounts = useLoad(() => api.listAccounts())
   const audit = useLoad(() => api.listAudit())
   const [error, setError] = useState<string | null>(null)
@@ -33,11 +44,13 @@ export function Contas() {
   const [airlinePrefixes, setAirlinePrefixes] = useState('')
   const [newPrefix, setNewPrefix] = useState<{ airline: string; value: string } | null>(null)
 
-  const [role, setRole] = useState<'despachante' | 'ana'>('despachante')
+  const [handlingName, setHandlingName] = useState('')
+  const [handlingLight, setHandlingLight] = useState(false)
+
+  const [role, setRole] = useState<ManagedRole>('despachante')
   const [company, setCompany] = useState('')
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
   const [resetId, setResetId] = useState<string | null>(null)
@@ -46,6 +59,7 @@ export function Contas() {
 
   function refresh() {
     airlines.reload()
+    handling.reload()
     accounts.reload()
     audit.reload()
   }
@@ -76,16 +90,24 @@ export function Contas() {
     }
   }
 
+  async function addHandlingCompany(e: FormEvent) {
+    e.preventDefault()
+    const scope = handlingLight ? ', só para aeronaves até 10 t ou 20 lugares' : ''
+    if (await run(() => api.createHandlingCompany(handlingName, handlingLight), `Empresa ${handlingName.trim()} criada${scope}.`)) {
+      setHandlingName('')
+      setHandlingLight(false)
+    }
+  }
+
   async function addAccount(e: FormEvent) {
     e.preventDefault()
     const created = await run(
-      () => api.createAccount({ username, name, email, role, company: role === 'despachante' ? company : null, password }),
+      () => api.createAccount({ username, name, role, company: needsCompany ? company : null, password }),
       `Conta ${username} criada. Entregue a palavra-passe temporária por um canal seguro: será obrigatório mudá-la no primeiro início de sessão.`,
     )
     if (created) {
       setName('')
       setUsername('')
-      setEmail('')
       setPassword('')
     }
   }
@@ -116,15 +138,17 @@ export function Contas() {
   }
 
   const airlineNames = (airlines.data ?? []).map((a) => a.name)
-  const needsCompany = role === 'despachante'
+  const handlingNames = (handling.data ?? []).map((h) => h.name)
+  const needsCompany = role === 'despachante' || role === 'handler'
+  const companyChoices = role === 'handler' ? handlingNames : airlineNames
 
   return (
     <>
       <div className="page-head">
         <h1>Contas</h1>
         <p>
-          Cada despachante pertence a uma companhia e vê os avisos dessa companhia. Só a supervisão cria contas, desativa
-          acessos e redefine palavras-passe. Tudo fica no registo de alterações.
+          Cada despachante pertence a uma companhia e cada conta de assistência em terra a uma empresa de handling. Só a
+          supervisão cria contas, desativa acessos e redefine palavras-passe. Tudo fica no registo de alterações.
         </p>
       </div>
 
@@ -230,17 +254,26 @@ export function Contas() {
             <div className="panel-body form">
               <label className="field">
                 Tipo
-                <select value={role} onChange={(e) => setRole(e.target.value as 'despachante' | 'ana')}>
-                  <option value="despachante">Despachante de uma companhia</option>
-                  <option value="ana">Operador da ANA</option>
+                <select
+                  value={role}
+                  onChange={(e) => {
+                    setRole(e.target.value as ManagedRole)
+                    setCompany('')
+                  }}
+                >
+                  {ROLE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               {needsCompany && (
                 <label className="field">
-                  Companhia
+                  {role === 'handler' ? 'Empresa de assistência em terra' : 'Companhia'}
                   <select value={company} onChange={(e) => setCompany(e.target.value)} required>
                     <option value="">Escolher…</option>
-                    {airlineNames.map((n) => (
+                    {companyChoices.map((n) => (
                       <option key={n}>{n}</option>
                     ))}
                   </select>
@@ -264,10 +297,6 @@ export function Contas() {
                 </label>
               </div>
               <label className="field">
-                E-mail
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} required />
-              </label>
-              <label className="field">
                 Palavra-passe temporária (mínimo 12 caracteres)
                 <input
                   type="password"
@@ -289,6 +318,49 @@ export function Contas() {
 
         <section className="panel">
           <div className="panel-head">
+            <h2>Empresas de assistência em terra</h2>
+          </div>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Empresa</th>
+                <th>Licença ANAC</th>
+                <th>Contas ativas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(handling.data ?? []).map((h) => (
+                <tr key={h.name}>
+                  <td>{h.name}</td>
+                  <td>{h.lightAircraftOnly ? 'Só aeronaves até 10 t ou 20 lugares' : 'Todas as aeronaves'}</td>
+                  <td className="num">
+                    {h.activeHandlers} de {h.handlers}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <form className="panel-body form" onSubmit={addHandlingCompany}>
+            <div className="form-row">
+              <label className="field">
+                Nova empresa
+                <input value={handlingName} onChange={(e) => setHandlingName(e.target.value)} minLength={2} maxLength={40} required />
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={handlingLight} onChange={(e) => setHandlingLight(e.target.checked)} />
+                Licença só para aeronaves até 10 t ou 20 lugares
+              </label>
+            </div>
+            <div className="form-actions">
+              <button className="primary" disabled={busy}>
+                Criar empresa
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
             <h2>Utilizadores</h2>
           </div>
           <div className="table-scroll">
@@ -298,8 +370,7 @@ export function Contas() {
                   <th>Utilizador</th>
                   <th>Nome</th>
                   <th>Perfil</th>
-                  <th>Companhia</th>
-                  <th>E-mail</th>
+                  <th>Companhia ou empresa</th>
                   <th>Estado</th>
                   <th />
                 </tr>
@@ -313,7 +384,6 @@ export function Contas() {
                       <td>{a.name}</td>
                       <td>{ROLE_LABEL[a.role]}</td>
                       <td>{a.company ?? ''}</td>
-                      <td>{a.email ?? ''}</td>
                       <td className="keep">
                         <span className={`status ${a.active ? 'approved' : 'removed'}`}>{a.active ? 'Ativa' : 'Desativada'}</span>
                       </td>

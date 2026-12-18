@@ -70,6 +70,13 @@ class AircraftTypeOut(CamelModel):
     label: str
     category: str
     wingspan_m: float
+    # Up to 10 t MTOW or 20 seats: may use handlers licensed only for light aircraft.
+    light: bool = False
+
+
+class HandlingCompanyOut(CamelModel):
+    name: str
+    light_aircraft_only: bool
 
 
 class StandRequestIn(CamelModel):
@@ -129,15 +136,20 @@ class ReportOut(CamelModel):
     aircraft_type: str
     stand_id: str
     created_at: datetime = Field(...)
+    # None until ANA decides: "removed" (allocation taken off the plan) or "kept".
+    decision: Literal["removed", "kept"] | None = None
+    decided_by: str | None = None
+    decided_at: datetime | None = None
+
+
+class ReportDecisionIn(CamelModel):
+    decision: Literal["removed", "kept"]
 
 
 # --- account administration (ana_supervisor) ---
 
 Username = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[a-z0-9._-]{3,40}$")
-]
-Email = Annotated[
-    str, StringConstraints(strip_whitespace=True, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ]
 NewPassword = Annotated[str, StringConstraints(min_length=12, max_length=200)]
 
@@ -161,6 +173,16 @@ class AirlineIn(CamelModel):
     prefixes: Annotated[list[Prefix], Field(min_length=1, max_length=6)]
 
 
+class HandlingCompanyIn(CamelModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+    light_aircraft_only: bool = False
+
+
+class HandlingCompanyAdminOut(HandlingCompanyOut):
+    handlers: int
+    active_handlers: int
+
+
 class PrefixIn(CamelModel):
     prefix: Prefix
 
@@ -169,7 +191,6 @@ class AccountOut(CamelModel):
     id: str
     username: str
     name: str
-    email: str | None
     role: Role
     company: str | None
     active: bool
@@ -178,8 +199,7 @@ class AccountOut(CamelModel):
 class AccountIn(CamelModel):
     username: Username
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
-    email: Email
-    role: Literal["despachante", "ana"]
+    role: Literal["despachante", "ana", "controlador", "handler"]
     company: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
     password: NewPassword
 

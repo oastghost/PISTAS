@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { ReportAlerts } from '../components/ReportAlerts'
+import { ReportTable } from '../components/ReportTable'
 import { ReservationTable } from '../components/ReservationTable'
 import { Timeline } from '../components/Timeline'
-import { formatDateTime } from '../format'
 import { errorMessage, useLoad, usePlan } from '../hooks'
+import type { Report, ReportDecision } from '../types'
 
-// How often the page asks for new reports. The same alert also goes out by e-mail.
+// How often the page asks for new reports.
 const REPORT_POLL_MS = 5000
 
 export function Ana() {
@@ -14,6 +15,26 @@ export function Ana() {
   const reports = useLoad(() => api.listReports(), REPORT_POLL_MS)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [deciding, setDeciding] = useState<string | null>(null)
+
+  async function decide(report: Report, decision: ReportDecision) {
+    const question =
+      decision === 'removed'
+        ? `Remover a alocação da aeronave ${report.registration}? O despachante será avisado.`
+        : `Manter a alocação da aeronave ${report.registration}? O reporte fica fechado.`
+    if (!window.confirm(question)) return
+    setDeciding(report.id)
+    setError(null)
+    try {
+      await api.decideReport(report.id, decision)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setDeciding(null)
+      reports.reload()
+      plan.reload()
+    }
+  }
 
   async function remove(id: string, label: string) {
     if (!window.confirm(`Remover a alocação da aeronave ${label}? O despachante será avisado.`)) return
@@ -39,7 +60,14 @@ export function Ana() {
       </div>
 
       <div className="stack">
-        {reports.data && <ReportAlerts reports={reports.data} stands={plan.data?.stands ?? []} />}
+        {reports.data && (
+          <ReportAlerts
+            reports={reports.data}
+            stands={plan.data?.stands ?? []}
+            busyId={deciding}
+            onDecide={(r, d) => void decide(r, d)}
+          />
+        )}
         {error && (
           <p className="msg error" role="alert">
             {error}
@@ -75,39 +103,7 @@ export function Ana() {
           </>
         )}
 
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Reportes do controlador</h2>
-          </div>
-          {(reports.data ?? []).length === 0 ? (
-            <p className="empty">Sem reportes.</p>
-          ) : (
-            <div className="table-scroll">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Matrícula</th>
-                    <th>Stand</th>
-                    <th>Data</th>
-                    <th>Autor</th>
-                    <th>Descrição</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reports.data!.map((r) => (
-                    <tr key={r.id}>
-                      <td className="num">{r.registration}</td>
-                      <td>{r.standId}</td>
-                      <td className="num">{formatDateTime(r.createdAt)}</td>
-                      <td>{r.author}</td>
-                      <td>{r.text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <ReportTable title="Reportes do controlador" reports={reports.data ?? []} stands={plan.data?.stands ?? []} />
       </div>
     </>
   )

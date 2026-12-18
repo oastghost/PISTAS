@@ -32,6 +32,21 @@ export interface AircraftType {
   label: string
   category: Category
   wingspanM: number
+  /** Up to 10 t MTOW or 20 seats: may use handlers licensed only for light aircraft. */
+  light: boolean
+}
+
+/** A ground handling company a dispatcher can ask for assistance. */
+export interface HandlingCompany {
+  name: string
+  /** ANAC licence limited to aircraft up to 10 t MTOW or 20 seats. */
+  lightAircraftOnly: boolean
+}
+
+/** As the supervisor sees it: with how many handler accounts it has. */
+export interface HandlingCompanyAdmin extends HandlingCompany {
+  handlers: number
+  activeHandlers: number
 }
 
 export type ReservationStatus = 'approved' | 'removed'
@@ -75,7 +90,13 @@ export interface Report {
   aircraftType: string
   standId: string
   createdAt: string
+  /** null until ANA decides: 'removed' (taken off the plan) or 'kept'. */
+  decision: ReportDecision | null
+  decidedBy: string | null
+  decidedAt: string | null
 }
+
+export type ReportDecision = 'removed' | 'kept'
 
 export interface StandRequest {
   /** Client-generated. Sending the same id twice never creates a second reservation. */
@@ -106,18 +127,19 @@ export interface ManagedAccount {
   id: string
   username: string
   name: string
-  email: string | null
   role: Role
   company: string | null
   active: boolean
 }
 
+/** Roles the supervisor can create and manage. */
+export type ManagedRole = 'despachante' | 'ana' | 'controlador' | 'handler'
+
 export interface NewAccount {
   username: string
   name: string
-  email: string
-  role: 'despachante' | 'ana'
-  /** Required for a dispatcher, empty for an ANA operator. */
+  role: ManagedRole
+  /** The airline of a dispatcher or the handling company of a handler; null otherwise. */
   company: string | null
   /** Temporary password, at least 12 characters. */
   password: string

@@ -1,8 +1,9 @@
 """Airlines and accounts, for the ana_supervisor role only.
 
-A supervisor can add airlines, add dispatcher and ANA operator accounts, disable or re-enable
-them and set a new password. Supervisors themselves, controllers and handlers are not managed
-here (they come from the seed), and nobody can change their own account here. Passwords set
+A supervisor can add airlines and ground handling companies, add dispatcher, ANA operator,
+controller and handler accounts, disable or re-enable them and set a new password. Supervisors
+themselves are not managed here (they come from the seed), and nobody can change their own
+account here. Passwords set
 here are temporary: the owner has to replace them at the first login. Every change is written
 to audit_log.
 """
@@ -15,14 +16,24 @@ from fastapi import APIRouter, Depends
 
 from .db import DUPLICATE_KEY, error_code, transaction
 from .errors import ApiError
-from .schemas import AccountIn, AccountOut, AccountPatch, AirlineIn, AirlineOut, AuditOut, PrefixIn
+from .schemas import (
+    AccountIn,
+    AccountOut,
+    AccountPatch,
+    AirlineIn,
+    AirlineOut,
+    AuditOut,
+    HandlingCompanyAdminOut,
+    HandlingCompanyIn,
+    PrefixIn,
+)
 from .security import CurrentUser, hash_password, require_role
 
 router = APIRouter(prefix="/api/admin")
 Supervisor = Annotated[CurrentUser, Depends(require_role("ana_supervisor"))]
 
-MANAGED_ROLES = ("despachante", "ana")
-_ACCOUNT_COLUMNS = "id, username, name, email, role, company, active"
+MANAGED_ROLES = ("despachante", "ana", "controlador", "handler")
+_ACCOUNT_COLUMNS = "id, username, name, role, company, active"
 
 
 def _audit(cur, actor: CurrentUser, action: str, detail: str) -> None:
@@ -128,6 +139,47 @@ def remove_prefix(name: str, prefix: str, user: Supervisor) -> dict:
         return _one_airline(cur, name)
 
 
+def _handling_rows(cur) -> list[dict]:
+    cur.execute(
+        "SELECT h.name, h.light_aircraft_only, COUNT(u.id) AS handlers, "
+        "COALESCE(SUM(u.active), 0) AS active_handlers "
+        "FROM handling_company h LEFT JOIN app_user u ON u.company = h.name AND u.role = 'handler' "
+        "GROUP BY h.name, h.light_aircraft_only ORDER BY h.light_aircraft_only, h.name"
+    )
+    return [
+        {
+            **r,
+            "light_aircraft_only": bool(r["light_aircraft_only"]),
+            "handlers": int(r["handlers"]),
+            "active_handlers": int(r["active_handlers"]),
+        }
+        for r in cur.fetchall()
+    ]
+
+
+@router.get("/handling-companies", response_model=list[HandlingCompanyAdminOut])
+def handling_companies(_: Supervisor) -> list[dict]:
+    with transaction() as cur:
+        return _handling_rows(cur)
+
+
+@router.post("/handling-companies", response_model=HandlingCompanyAdminOut, status_code=201)
+def create_handling_company(body: HandlingCompanyIn, user: Supervisor) -> dict:
+    try:
+        with transaction() as cur:
+            cur.execute(
+                "INSERT INTO handling_company (name, light_aircraft_only) VALUES (%s, %s)",
+                (body.name, int(body.light_aircraft_only)),
+            )
+            scope = "só aeronaves leves" if body.light_aircraft_only else "todas as aeronaves"
+            _audit(cur, user, "handling_company_created", f"{body.name} ({scope})")
+            return next(r for r in _handling_rows(cur) if r["name"] == body.name)
+    except pymysql.MySQLError as exc:
+        if error_code(exc) == DUPLICATE_KEY:
+            raise ApiError("CONFLICT", "Já existe uma empresa de assistência com esse nome.") from None
+        raise
+
+
 @router.get("/users", response_model=list[AccountOut])
 def users(_: Supervisor) -> list[dict]:
     with transaction() as cur:
@@ -139,21 +191,27 @@ def users(_: Supervisor) -> list[dict]:
 def create_user(body: AccountIn, user: Supervisor) -> dict:
     if body.role == "despachante" and not body.company:
         raise ApiError("INVALID_INPUT", "Escolha a companhia do despachante.")
-    if body.role == "ana" and body.company:
-        raise ApiError("INVALID_INPUT", "Um operador da ANA não pertence a uma companhia.")
+    if body.role == "handler" and not body.company:
+        raise ApiError("INVALID_INPUT", "Escolha a empresa de assistência em terra.")
+    if body.role in ("ana", "controlador") and body.company:
+        raise ApiError("INVALID_INPUT", "Esta conta não pertence a uma companhia.")
     try:
         with transaction() as cur:
             if body.role == "despachante":
                 cur.execute("SELECT 1 FROM airline WHERE name = %s", (body.company,))
                 if cur.fetchone() is None:
                     raise ApiError("INVALID_INPUT", "Companhia desconhecida. Crie-a primeiro.")
+            if body.role == "handler":
+                cur.execute("SELECT 1 FROM handling_company WHERE name = %s", (body.company,))
+                if cur.fetchone() is None:
+                    raise ApiError("INVALID_INPUT", "Empresa de assistência desconhecida. Crie-a primeiro.")
             cur.execute(
-                "INSERT INTO app_user (username, password_hash, name, email, role, company, "
-                "must_change_password) VALUES (%s, %s, %s, %s, %s, %s, 1)",
-                (body.username, hash_password(body.password), body.name, body.email, body.role, body.company),
+                "INSERT INTO app_user (username, password_hash, name, role, company, must_change_password) "
+                "VALUES (%s, %s, %s, %s, %s, 1)",
+                (body.username, hash_password(body.password), body.name, body.role, body.company),
             )
             new_id = cur.lastrowid
-            _audit(cur, user, "user_created", f"{body.username} ({body.role}, {body.company or 'ANA'})")
+            _audit(cur, user, "user_created", f"{body.username} ({body.role}, {body.company or '-'})")
             cur.execute(f"SELECT {_ACCOUNT_COLUMNS} FROM app_user WHERE id = %s", (new_id,))
             return _account(cur.fetchone())
     except pymysql.MySQLError as exc:

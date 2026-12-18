@@ -1,38 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { formatDateTime } from '../format'
-import type { Report, Stand } from '../types'
-
-const ACK_KEY = 'pistas-acked-reports'
-
-function loadAcked(): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(ACK_KEY) ?? '[]') as string[])
-  } catch {
-    return new Set()
-  }
-}
-
-function saveAcked(ids: Set<string>) {
-  try {
-    localStorage.setItem(ACK_KEY, JSON.stringify([...ids]))
-  } catch {
-    // acknowledgements then last until the page is closed
-  }
-}
+import type { Report, ReportDecision, Stand } from '../types'
 
 interface Props {
   reports: Report[]
   stands: Stand[]
+  /** The report being decided right now, so its buttons are disabled. */
+  busyId: string | null
+  onDecide(report: Report, decision: ReportDecision): void
 }
 
 /**
- * Stays on screen until an operator acknowledges each report, so one that arrived while the
- * page was closed or in another tab is still seen. The same alert is also sent to every ANA
- * account by e-mail.
+ * Controller reports ANA has not decided yet. Each one stays here until an operator removes the
+ * allocation or keeps it; the decision is stored in the database, so every ANA operator sees the
+ * same list and the controller sees the outcome.
  */
-export function ReportAlerts({ reports, stands }: Props) {
-  const [acked, setAcked] = useState(loadAcked)
-  const pending = reports.filter((r) => !acked.has(r.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+export function ReportAlerts({ reports, stands, busyId, onDecide }: Props) {
+  const pending = reports.filter((r) => !r.decision).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, '')
@@ -42,26 +26,13 @@ export function ReportAlerts({ reports, stands }: Props) {
     }
   }, [pending.length])
 
-  function acknowledge(ids: string[]) {
-    const next = new Set([...acked, ...ids])
-    saveAcked(next)
-    setAcked(next)
-  }
-
   if (pending.length === 0) return null
   const standName = (id: string) => stands.find((s) => s.id === id)?.name ?? id
 
   return (
     <section className="panel alert" role="alert" aria-live="assertive">
       <div className="panel-head">
-        <h2>
-          {pending.length === 1 ? '1 reporte por tratar' : `${pending.length} reportes por tratar`}
-        </h2>
-        {pending.length > 1 && (
-          <button type="button" className="small" onClick={() => acknowledge(pending.map((r) => r.id))}>
-            Reconhecer todos
-          </button>
-        )}
+        <h2>{pending.length === 1 ? '1 reporte por tratar' : `${pending.length} reportes por tratar`}</h2>
       </div>
       <div className="table-scroll">
         <table className="data">
@@ -72,7 +43,7 @@ export function ReportAlerts({ reports, stands }: Props) {
               <th>Stand</th>
               <th>Descrição</th>
               <th>Reportado por</th>
-              <th></th>
+              <th>Decisão</th>
             </tr>
           </thead>
           <tbody>
@@ -90,9 +61,19 @@ export function ReportAlerts({ reports, stands }: Props) {
                   <span className="muted">{formatDateTime(r.createdAt)}</span>
                 </td>
                 <td>
-                  <button type="button" className="small" onClick={() => acknowledge([r.id])}>
-                    Reconhecer
-                  </button>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="danger small"
+                      disabled={busyId === r.id}
+                      onClick={() => onDecide(r, 'removed')}
+                    >
+                      Remover alocação
+                    </button>
+                    <button type="button" className="small" disabled={busyId === r.id} onClick={() => onDecide(r, 'kept')}>
+                      Manter
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}

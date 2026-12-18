@@ -30,7 +30,6 @@ def _new_dispatcher(sup: Client, server: str, airline: str, username: str | None
         json={
             "username": username,
             "name": f"Despachante {airline}",
-            "email": f"{username}@pistas.test",
             "role": "despachante",
             "company": airline,
             "password": PASSWORD,
@@ -137,7 +136,7 @@ def test_dispatcher_cannot_bid_for_another_airline_request_id(login, server, day
 
 def test_account_validation(login, server):
     sup = login("supervisor")
-    base = {"name": "Teste", "email": "t@pistas.test", "role": "despachante", "company": "TAP"}
+    base = {"name": "Teste", "role": "despachante", "company": "TAP"}
     post = lambda **kw: sup.http.post("/api/admin/users", json={**base, "password": PASSWORD, **kw})  # noqa: E731
 
     assert post(username="x" + uuid.uuid4().hex[:6], password="short").status_code == 400
@@ -145,7 +144,8 @@ def test_account_validation(login, server):
     assert post(username="x" + uuid.uuid4().hex[:6], company="No Such Air").status_code == 400
     assert post(username="x" + uuid.uuid4().hex[:6], company=None).status_code == 400
     assert post(username="x" + uuid.uuid4().hex[:6], role="ana").status_code == 400  # ana has no airline
-    assert post(username="x" + uuid.uuid4().hex[:6], role="controlador", company=None).status_code == 400
+    # base has company TAP: a controller has none.
+    assert post(username="x" + uuid.uuid4().hex[:6], role="controlador").status_code == 400
     assert post(username="tap").status_code == 409  # taken
 
 
@@ -179,18 +179,69 @@ def test_password_reset(login, server):
     _login(server, acc["username"], new)
 
 
-def test_supervisor_cannot_touch_itself_or_other_roles(login):
+def test_supervisor_cannot_touch_itself(login):
     sup = login("supervisor")
     users = {u["username"]: u for u in sup.http.get("/api/admin/users").json()}
-    assert (
-        sup.http.patch(f"/api/admin/users/{users['supervisor']['id']}", json={"active": False}).status_code
-        == 404
+    me = f"/api/admin/users/{users['supervisor']['id']}"
+    assert sup.http.patch(me, json={"active": False}).status_code == 404
+
+
+def _new_account(sup: Client, role: str, company: str | None) -> httpx.Response:
+    username = f"u{uuid.uuid4().hex[:8]}"
+    return sup.http.post(
+        "/api/admin/users",
+        json={
+            "username": username,
+            "name": f"Conta {role}",
+            "role": role,
+            "company": company,
+            "password": PASSWORD,
+        },
     )
-    assert sup.http.patch(f"/api/admin/users/{users['atc']['id']}", json={"active": False}).status_code == 404
-    assert (
-        sup.http.patch(f"/api/admin/users/{users['menzies']['id']}", json={"active": False}).status_code
-        == 404
-    )
+
+
+def test_supervisor_creates_controller_and_handler_accounts(login, server, day):
+    sup = login("supervisor")
+    atc = _new_account(sup, "controlador", None)
+    assert atc.status_code == 201 and atc.json()["role"] == "controlador"
+    handler = _new_account(sup, "handler", "Portway")
+    assert handler.status_code == 201 and handler.json()["company"] == "Portway"
+
+    # The new handler sees only Portway's requests, like the seeded one.
+    login("tap").bid("114", start=day + 8 * H, flight="TP1", handler="Portway")
+    login("tap").bid("115", start=day + 8 * H, flight="TP2", handler="Menzies")
+    seen = _login(server, handler.json()["username"]).get("/api/reservations").json()
+    assert [r["handler"] for r in seen] == ["Portway"]
+
+    # Managed like any other account: disable locks the person out.
+    url = f"/api/admin/users/{handler.json()['id']}"
+    assert sup.http.patch(url, json={"active": False}).status_code == 200
+    assert _raw_login(server, handler.json()["username"], FINAL).status_code == 401
+
+
+def test_account_company_rules_per_role(login):
+    sup = login("supervisor")
+    assert _new_account(sup, "handler", None).status_code == 400
+    assert _new_account(sup, "handler", "Nobody Handling").status_code == 400
+    assert _new_account(sup, "handler", "TAP").status_code == 400  # an airline is not a handler
+    assert _new_account(sup, "controlador", "TAP").status_code == 400
+    assert _new_account(sup, "ana_supervisor", None).status_code == 400  # supervisors come from the seed
+
+
+def test_handling_companies_are_managed_by_the_supervisor(login):
+    sup = login("supervisor")
+    names = [h["name"] for h in sup.http.get("/api/admin/handling-companies").json()]
+    for name in ("Menzies", "Portway", "Omni Handling", "Safeport", "Execujet", "Gestavia", "Blue Aviation"):
+        assert name in names
+    name = f"Handling {uuid.uuid4().hex[:6]}"
+    body = {"name": name, "lightAircraftOnly": True}
+    created = sup.http.post("/api/admin/handling-companies", json=body)
+    assert created.status_code == 201 and created.json()["lightAircraftOnly"] is True
+    assert sup.http.post("/api/admin/handling-companies", json=body).status_code == 409
+    assert login("ana").http.post("/api/admin/handling-companies", json=body).status_code == 403
+    # Every role sees the list it picks from, with the licence scope.
+    listed = {h["name"]: h for h in login("tap").http.get("/api/handlers").json()}
+    assert listed[name]["lightAircraftOnly"] is True and listed["Menzies"]["lightAircraftOnly"] is False
 
 
 def test_supervisor_oversees_everything_an_ana_operator_does(login, day):

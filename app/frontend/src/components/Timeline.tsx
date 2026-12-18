@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { dayStart, formatRange, toDateInput } from '../format'
 import type { AircraftType, Reservation, Stand } from '../types'
+import { DayPicker } from './DayPicker'
 import { FlightDialog } from './FlightDialog'
 
 const ALL = '*'
@@ -73,10 +74,11 @@ export function Timeline({
     <section className="panel">
       <div className="panel-head">
         <h2>Plano de stands</h2>
-        <label className="inline">
-          Dia
-          <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
-        </label>
+        <div className="inline">
+          <span>Dia</span>
+          {/* Past days allowed: the plan is also for looking back. */}
+          <DayPicker label="Dia do plano" value={from} minDay={null} align="right" onChange={(d) => setDay(toDateInput(d))} />
+        </div>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Apron">

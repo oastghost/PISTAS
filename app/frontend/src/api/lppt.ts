@@ -127,6 +127,7 @@ const aircraft = (code: string, label: string, wingspanM: number): AircraftType 
   label,
   wingspanM,
   category: categoryOf(wingspanM),
+  light: false,
 })
 
 /** Types offered in the form. Wingspans are manufacturer figures typed in by us, to be confirmed. */

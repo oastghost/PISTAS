@@ -41,5 +41,5 @@ export const ROLE_LABEL = {
   ana: 'ANA',
   ana_supervisor: 'Supervisão ANA',
   controlador: 'Controlador',
-  handler: 'Ground handler',
+  handler: 'Assistência em terra',
 } as const

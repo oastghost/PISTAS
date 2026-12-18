@@ -8,9 +8,11 @@ from .errors import ApiError
 from .schemas import (
     AircraftTypeOut,
     ChangePasswordIn,
+    HandlingCompanyOut,
     LoginIn,
     LoginOut,
     NoticeOut,
+    ReportDecisionIn,
     ReportIn,
     ReportOut,
     ReservationOut,
@@ -119,15 +121,17 @@ def stands(_: Authed) -> list[dict]:
 @router.get("/aircraft-types", response_model=list[AircraftTypeOut])
 def aircraft_types(_: Authed) -> list[dict]:
     with transaction() as cur:
-        cur.execute("SELECT code, label, category, wingspan_m FROM aircraft_type ORDER BY code")
-        return cur.fetchall()
+        cur.execute("SELECT code, label, category, wingspan_m, light FROM aircraft_type ORDER BY code")
+        return [{**r, "light": bool(r["light"])} for r in cur.fetchall()]
 
 
-@router.get("/handlers", response_model=list[str])
-def handlers(_: Authed) -> list[str]:
+@router.get("/handlers", response_model=list[HandlingCompanyOut])
+def handlers(_: Authed) -> list[dict]:
     with transaction() as cur:
-        cur.execute("SELECT DISTINCT company FROM app_user WHERE role = 'handler' ORDER BY company")
-        return [r["company"] for r in cur.fetchall()]
+        cur.execute(
+            "SELECT name, light_aircraft_only FROM handling_company ORDER BY light_aircraft_only, name"
+        )
+        return [{**r, "light_aircraft_only": bool(r["light_aircraft_only"])} for r in cur.fetchall()]
 
 
 @router.get("/reservations", response_model=list[ReservationOut])
@@ -171,3 +175,9 @@ def create_report(body: ReportIn, user: Controller) -> dict:
 @router.get("/reports", response_model=list[ReportOut])
 def reports(_: Overseer) -> list[dict]:
     return svc.list_reports()
+
+
+@router.post("/reports/{report_id}/decision", response_model=ReportOut)
+def decide_report(report_id: str, body: ReportDecisionIn, user: Ana) -> dict:
+    """ANA either removes the reported allocation or keeps it. Decided once."""
+    return svc.decide_report(user, report_id, body.decision)

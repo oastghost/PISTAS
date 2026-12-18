@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pymysql
 
-from . import notify, stand_request
+from . import stand_request
 from .config import get_settings
 from .db import DUPLICATE_KEY, RETRYABLE, error_code, transaction
 from .errors import ApiError
@@ -109,7 +109,7 @@ def _validate(cur, user: CurrentUser, req: StandRequestIn) -> tuple[dict, dict, 
     if req.end <= req.start or req.end - req.start > MAX_STAY:
         raise ApiError("INVALID_INPUT", "Período inválido.")
 
-    cur.execute("SELECT code, wingspan_m FROM aircraft_type WHERE code = %s", (req.aircraft_type,))
+    cur.execute("SELECT code, wingspan_m, light FROM aircraft_type WHERE code = %s", (req.aircraft_type,))
     aircraft = cur.fetchone()
     if aircraft is None:
         raise ApiError("INVALID_INPUT", "Tipo de aeronave desconhecido.")
@@ -120,9 +120,16 @@ def _validate(cur, user: CurrentUser, req: StandRequestIn) -> tuple[dict, dict, 
         raise ApiError("INVALID_INPUT", "Stand desconhecido.")
 
     if req.handler:
-        cur.execute("SELECT 1 FROM app_user WHERE role = 'handler' AND company = %s LIMIT 1", (req.handler,))
-        if cur.fetchone() is None:
+        cur.execute("SELECT light_aircraft_only FROM handling_company WHERE name = %s", (req.handler,))
+        company = cur.fetchone()
+        if company is None:
             raise ApiError("INVALID_INPUT", "Empresa de assistência em terra desconhecida.")
+        # The ANAC licence of some companies covers only aircraft up to 10 t or 20 seats.
+        if company["light_aircraft_only"] and not aircraft["light"]:
+            raise ApiError(
+                "INVALID_INPUT",
+                f"A {req.handler} só está licenciada para aeronaves até 10 t ou 20 lugares.",
+            )
     return aircraft, stand, flight
 
 
@@ -193,9 +200,7 @@ def _refusal(violated: list[str], request: dict, db: dict, stands: list[dict]) -
         "STAND_TOO_SMALL" if "TOO_SMALL" in violated else "STAND_UNAVAILABLE",
         " ".join(reasons[rule] for rule in violated),
         violated=violated,
-        alternatives=[
-            StandOut.model_validate(by_id[i]).model_dump(by_alias=True) for i in proposed
-        ],
+        alternatives=[StandOut.model_validate(by_id[i]).model_dump(by_alias=True) for i in proposed],
     )
 
 
@@ -271,38 +276,44 @@ def request_stand(user: CurrentUser, req: StandRequestIn) -> dict:
 
 def _remove(user: CurrentUser, reservation_id: str) -> None:
     with transaction() as cur:
-        cur.execute(
-            "SELECT id, stand_id, registration, company, status FROM reservation WHERE id = %s FOR UPDATE",
-            (reservation_id,),
-        )
-        row = cur.fetchone()
-        if row is None or row["status"] != "approved":
-            raise ApiError("NOT_FOUND", "Reserva não encontrada.")
-        cur.execute("SELECT name FROM stand WHERE id = %s", (row["stand_id"],))
-        stand_name = cur.fetchone()["name"]
+        _remove_in(cur, user, reservation_id)
 
-        # Removal, notice and audit entry are one transaction: all or nothing.
-        cur.execute("UPDATE reservation SET status = 'removed' WHERE id = %s", (row["id"],))
-        cur.execute("DELETE FROM stand_block WHERE reservation_id = %s", (row["id"],))
-        cur.execute(
-            "INSERT INTO removed_assignment (company, flight_number, registration, stand_id) "
-            "VALUES (%s, %s, %s, %s)",
-            (row["company"], row["registration"], row["registration"], row["stand_id"]),
-        )
-        cur.execute(
-            "INSERT INTO notice (id, reservation_id, company, message) VALUES (%s, %s, %s, %s)",
-            (
-                str(uuid.uuid4()),
-                row["id"],
-                row["company"],
-                f"A ANA removeu a alocação da aeronave {row['registration']} no {stand_name}. "
-                f"Para esclarecimentos contacte a ANA: {get_settings().ana_phone}.",
-            ),
-        )
-        cur.execute(
-            "INSERT INTO audit_log (user_id, username, action, detail) VALUES (%s, %s, 'ana_removal', %s)",
-            (user.id, user.username, f"reservation {row['id']} registration {row['registration']}"),
-        )
+
+def _remove_in(cur, user: CurrentUser, reservation_id: str) -> None:
+    """Removes an approved allocation inside the caller's transaction."""
+    cur.execute(
+        "SELECT id, stand_id, registration, flight_number, company, status FROM reservation "
+        "WHERE id = %s FOR UPDATE",
+        (reservation_id,),
+    )
+    row = cur.fetchone()
+    if row is None or row["status"] != "approved":
+        raise ApiError("NOT_FOUND", "Reserva não encontrada.")
+    cur.execute("SELECT name FROM stand WHERE id = %s", (row["stand_id"],))
+    stand_name = cur.fetchone()["name"]
+
+    # Removal, notice and audit entry are one transaction: all or nothing.
+    cur.execute("UPDATE reservation SET status = 'removed' WHERE id = %s", (row["id"],))
+    cur.execute("DELETE FROM stand_block WHERE reservation_id = %s", (row["id"],))
+    cur.execute(
+        "INSERT INTO removed_assignment (company, flight_number, registration, stand_id) "
+        "VALUES (%s, %s, %s, %s)",
+        (row["company"], row["flight_number"], row["registration"], row["stand_id"]),
+    )
+    cur.execute(
+        "INSERT INTO notice (id, reservation_id, company, message) VALUES (%s, %s, %s, %s)",
+        (
+            str(uuid.uuid4()),
+            row["id"],
+            row["company"],
+            f"A ANA removeu a alocação da aeronave {row['registration']} no {stand_name}. "
+            f"Para esclarecimentos contacte a ANA: {get_settings().ana_phone}.",
+        ),
+    )
+    cur.execute(
+        "INSERT INTO audit_log (user_id, username, action, detail) VALUES (%s, %s, 'ana_removal', %s)",
+        (user.id, user.username, f"reservation {row['id']} registration {row['registration']}"),
+    )
 
 
 def remove(user: CurrentUser, reservation_id: str) -> None:
@@ -327,7 +338,9 @@ def dismiss_notice(user: CurrentUser, notice_id: str) -> None:
         cur.execute("SELECT 1 FROM notice WHERE id = %s AND company = %s", (notice_id, user.company))
         if cur.fetchone() is None:
             raise ApiError("NOT_FOUND", "Aviso não encontrado.")
-        cur.execute("INSERT IGNORE INTO notice_read (notice_id, user_id) VALUES (%s, %s)", (notice_id, user.id))
+        cur.execute(
+            "INSERT IGNORE INTO notice_read (notice_id, user_id) VALUES (%s, %s)", (notice_id, user.id)
+        )
 
 
 def dismiss_all_notices(user: CurrentUser) -> None:
@@ -341,14 +354,21 @@ def dismiss_all_notices(user: CurrentUser) -> None:
 
 _REPORT_SELECT = (
     "SELECT r.id, r.reservation_id, r.text, u.name AS author, r.created_at, "
-    "v.registration, v.flight_number, v.aircraft_type, v.stand_id "
+    "v.registration, v.flight_number, v.aircraft_type, v.stand_id, "
+    "r.decision, d.name AS decided_by, r.decided_at "
     "FROM report r JOIN app_user u ON u.id = r.author_id "
     "JOIN reservation v ON v.id = r.reservation_id "
+    "LEFT JOIN app_user d ON d.id = r.decided_by "
 )
 
 
 def _report_out(row: dict) -> dict:
-    return {**row, "created_at": row["created_at"].replace(tzinfo=UTC)}
+    decided_at = row["decided_at"]
+    return {
+        **row,
+        "created_at": row["created_at"].replace(tzinfo=UTC),
+        "decided_at": decided_at.replace(tzinfo=UTC) if decided_at else None,
+    }
 
 
 def create_report(user: CurrentUser, reservation_id: str, text: str) -> dict:
@@ -361,16 +381,42 @@ def create_report(user: CurrentUser, reservation_id: str, text: str) -> dict:
             "INSERT INTO report (id, reservation_id, author_id, text) VALUES (%s, %s, %s, %s)",
             (report_id, reservation_id, user.id, text),
         )
-        # Same transaction: the e-mails exist if and only if the report does.
-        queued = notify.enqueue(cur, report_id, reservation_id, user.name, text)
         cur.execute(_REPORT_SELECT + "WHERE r.id = %s", (report_id,))
-        row = cur.fetchone()
-    if queued:
-        notify.kick()
-    return _report_out(row)
+        return _report_out(cur.fetchone())
 
 
 def list_reports() -> list[dict]:
     with transaction() as cur:
         cur.execute(_REPORT_SELECT + "ORDER BY r.created_at, r.id")
         return [_report_out(r) for r in cur.fetchall()]
+
+
+def _decide_report(user: CurrentUser, report_id: str, decision: str) -> dict:
+    with transaction() as cur:
+        # Locks the report, so two ANA operators deciding at once cannot both act on it.
+        cur.execute("SELECT id, reservation_id, decision FROM report WHERE id = %s FOR UPDATE", (report_id,))
+        report = cur.fetchone()
+        if report is None:
+            raise ApiError("NOT_FOUND", "Reporte não encontrado.")
+        if report["decision"] is not None:
+            raise ApiError("CONFLICT", "Este reporte já foi tratado.")
+        if decision == "removed":
+            cur.execute("SELECT status FROM reservation WHERE id = %s", (report["reservation_id"],))
+            # Already removed from the plan (by another report or by hand): nothing left to remove.
+            if cur.fetchone()["status"] == "approved":
+                _remove_in(cur, user, report["reservation_id"])
+        # Decision, removal and audit entry commit together or not at all.
+        cur.execute(
+            "UPDATE report SET decision = %s, decided_by = %s, decided_at = UTC_TIMESTAMP() WHERE id = %s",
+            (decision, user.id, report_id),
+        )
+        cur.execute(
+            "INSERT INTO audit_log (user_id, username, action, detail) VALUES (%s, %s, %s, %s)",
+            (user.id, user.username, f"report_{decision}", f"report {report_id}"),
+        )
+        cur.execute(_REPORT_SELECT + "WHERE r.id = %s", (report_id,))
+        return _report_out(cur.fetchone())
+
+
+def decide_report(user: CurrentUser, report_id: str, decision: str) -> dict:
+    return with_retry(lambda: _decide_report(user, report_id, decision))

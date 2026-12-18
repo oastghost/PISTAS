@@ -1,4 +1,5 @@
 import type {
+  HandlingCompany,
   Airline,
   AuditEntry,
   ManagedAccount,
@@ -23,27 +24,38 @@ import { AIRCRAFT, STANDS } from './lppt'
 
 const TURNAROUND_MINUTES = 30 // provisional, still subject to change
 const ANA_PHONE = '913 560 661'
-const STORAGE_KEY = 'pistas-mock-state-v5'
+const STORAGE_KEY = 'pistas-mock-state-v6'
 const REGISTRATION = /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/
 const ICAO = /^[A-Z]{4}$/
 const SESSION_KEY = 'pistas-mock-session'
 
-interface Account extends User {
-  username: string
-  password: string
-}
+/** One list for logging in and for the supervisor's account page. */
+type Account = ManagedAccount & { password: string }
+
+const demo = (id: string, username: string, name: string, role: Account['role'], company: string | null): Account => ({
+  id, username, name, role, company, active: true, password: 'demo',
+})
 
 const ACCOUNTS: Account[] = [
-  { id: 'u1', username: 'tap', password: 'demo', name: 'Despachante TAP', role: 'despachante', company: 'TAP' },
-  { id: 'u2', username: 'easyjet', password: 'demo', name: 'Despachante easyJet', role: 'despachante', company: 'easyJet' },
-  { id: 'u3', username: 'ana', password: 'demo', name: 'Operações ANA', role: 'ana', company: null },
-  { id: 'u7', username: 'supervisor', password: 'demo', name: 'Supervisão ANA', role: 'ana_supervisor', company: null },
-  { id: 'u4', username: 'atc', password: 'demo', name: 'Controlador de tráfego', role: 'controlador', company: null },
-  { id: 'u5', username: 'menzies', password: 'demo', name: 'Menzies', role: 'handler', company: 'Menzies' },
-  { id: 'u6', username: 'portway', password: 'demo', name: 'Portway', role: 'handler', company: 'Portway' },
+  demo('u1', 'tap', 'Despachante TAP', 'despachante', 'TAP'),
+  demo('u2', 'easyjet', 'Despachante easyJet', 'despachante', 'easyJet'),
+  demo('u3', 'ana', 'Operações ANA', 'ana', null),
+  demo('u7', 'supervisor', 'Supervisão ANA', 'ana_supervisor', null),
+  demo('u4', 'atc', 'Controlador de tráfego', 'controlador', null),
+  demo('u5', 'menzies', 'Menzies', 'handler', 'Menzies'),
+  demo('u6', 'portway', 'Portway', 'handler', 'Portway'),
 ]
 
-const HANDLERS = ['Menzies', 'Portway']
+// The companies ANAC licenses for ramp handling at LPPT (see db/seed in the backend).
+const HANDLERS: HandlingCompany[] = [
+  { name: 'Menzies', lightAircraftOnly: false },
+  { name: 'Portway', lightAircraftOnly: false },
+  { name: 'Blue Aviation', lightAircraftOnly: true },
+  { name: 'Execujet', lightAircraftOnly: true },
+  { name: 'Gestavia', lightAircraftOnly: true },
+  { name: 'Omni Handling', lightAircraftOnly: true },
+  { name: 'Safeport', lightAircraftOnly: true },
+]
 
 interface State {
   reservations: Reservation[]
@@ -106,7 +118,7 @@ const delay = () => new Promise<void>((resolve) => setTimeout(resolve, 150))
 let session: Account | null = null
 try {
   const id = sessionStorage.getItem(SESSION_KEY)
-  session = ACCOUNTS.find((a) => a.id === id) ?? null
+  session = ACCOUNTS.find((a) => a.id === id && a.active) ?? null
 } catch {
   session = null
 }
@@ -117,7 +129,7 @@ function publicUser(a: Account): User {
 }
 
 function requireUser(...roles: User['role'][]): Account {
-  if (!session) throw new ApiError('FORBIDDEN', 'Sessão expirada. Inicie sessão novamente.')
+  if (!session?.active) throw new ApiError('FORBIDDEN', 'Sessão expirada. Inicie sessão novamente.')
   if (roles.length > 0 && !roles.includes(session.role)) {
     throw new ApiError('FORBIDDEN', 'Não tem permissão para esta ação.')
   }
@@ -161,7 +173,8 @@ export const mockApi: Api = {
   async login(username, password) {
     await delay()
     const account = ACCOUNTS.find((a) => a.username === username.trim().toLowerCase())
-    if (!account || account.password !== password) {
+    // A disabled account fails exactly like a wrong password, as in the backend.
+    if (!account || !account.active || account.password !== password) {
       throw new ApiError('INVALID_CREDENTIALS', 'Utilizador ou palavra-passe incorretos.')
     }
     session = account
@@ -217,8 +230,9 @@ export const mockApi: Api = {
 
   async listReservations() {
     await delay()
-    requireUser()
-    return state.reservations
+    const user = requireUser()
+    // As in the backend: a handling company only sees requests addressed to it.
+    return user.role === 'handler' ? state.reservations.filter((r) => r.handler === user.company) : state.reservations
   },
 
   async requestStand(input) {
@@ -248,8 +262,12 @@ export const mockApi: Api = {
           : `O número de voo de ${company} tem de começar por ${prefixes.join(' ou ')} seguido de 1 a 4 algarismos (por exemplo ${prefixes[0]}1234).`,
       )
     }
-    if (input.handler && !HANDLERS.includes(input.handler)) {
+    const handling = input.handler ? HANDLERS.find((h) => h.name === input.handler) : null
+    if (input.handler && !handling) {
       throw new ApiError('INVALID_INPUT', 'Empresa de assistência em terra desconhecida.')
+    }
+    if (handling?.lightAircraftOnly && !AIRCRAFT.find((a) => a.code === input.aircraftType)?.light) {
+      throw new ApiError('INVALID_INPUT', `A ${handling.name} só está licenciada para aeronaves até 10 t ou 20 lugares.`)
     }
 
     const stand = STANDS.find((s) => s.id === input.standId)
@@ -349,6 +367,9 @@ export const mockApi: Api = {
       aircraftType: reservation.aircraftType,
       standId: reservation.standId,
       createdAt: new Date().toISOString(),
+      decision: null,
+      decidedBy: null,
+      decidedAt: null,
     }
     state = { ...state, reports: [...state.reports, report] }
     save()
@@ -359,6 +380,20 @@ export const mockApi: Api = {
     await delay()
     requireUser('ana', 'ana_supervisor', 'controlador')
     return state.reports
+  },
+
+  async decideReport(reportId, decision) {
+    const user = requireUser('ana', 'ana_supervisor')
+    const report = state.reports.find((r) => r.id === reportId)
+    if (!report) throw new ApiError('NOT_FOUND', 'Reporte não encontrado.')
+    if (report.decision) throw new ApiError('CONFLICT', 'Este reporte já foi tratado.')
+    const reservation = state.reservations.find((r) => r.id === report.reservationId)
+    if (decision === 'removed' && reservation?.status === 'approved') await mockApi.removeReservation(reservation.id)
+    else await delay()
+    const decided: Report = { ...report, decision, decidedBy: user.name, decidedAt: new Date().toISOString() }
+    state = { ...state, reports: state.reports.map((r) => (r.id === reportId ? decided : r)) }
+    save()
+    return decided
   },
 
   // Supervisor administration, kept in memory like the rest of the mock.
@@ -411,10 +446,32 @@ export const mockApi: Api = {
     return airlineRows().find((a) => a.name === name)!
   },
 
+  async listHandlingCompanies() {
+    await delay()
+    requireUser('ana_supervisor')
+    return HANDLERS.map((h) => {
+      const own = ACCOUNTS.filter((a) => a.role === 'handler' && a.company === h.name)
+      return { ...h, handlers: own.length, activeHandlers: own.filter((a) => a.active).length }
+    })
+  },
+
+  async createHandlingCompany(name, lightAircraftOnly) {
+    await delay()
+    const user = requireUser('ana_supervisor')
+    const clean = name.trim()
+    if (clean.length < 2) throw new ApiError('INVALID_INPUT', 'Dados do pedido inválidos.')
+    if (HANDLERS.some((h) => h.name === clean)) {
+      throw new ApiError('CONFLICT', 'Já existe uma empresa de assistência com esse nome.')
+    }
+    HANDLERS.push({ name: clean, lightAircraftOnly })
+    audit(user, 'handling_company_created', clean)
+    return { name: clean, lightAircraftOnly, handlers: 0, activeHandlers: 0 }
+  },
+
   async listAccounts() {
     await delay()
     requireUser('ana_supervisor')
-    return managed.map(({ password: _password, ...rest }) => rest)
+    return ACCOUNTS.map(({ password: _password, ...rest }) => rest)
   },
 
   async createAccount(input: NewAccount) {
@@ -424,13 +481,19 @@ export const mockApi: Api = {
     if (input.role === 'despachante' && !airlineNames.includes(input.company ?? '')) {
       throw new ApiError('INVALID_INPUT', 'Companhia desconhecida. Crie-a primeiro.')
     }
-    if (managed.some((a) => a.username === input.username)) {
+    if (input.role === 'handler' && !HANDLERS.some((h) => h.name === input.company)) {
+      throw new ApiError('INVALID_INPUT', 'Empresa de assistência desconhecida. Crie-a primeiro.')
+    }
+    const hasCompany = input.role === 'despachante' || input.role === 'handler'
+    if (ACCOUNTS.some((a) => a.username === input.username)) {
       throw new ApiError('CONFLICT', 'Esse nome de utilizador já existe.')
     }
-    const account = { id: `m${managed.length + 1}`, username: input.username, name: input.name, email: input.email,
-      role: input.role, company: input.role === 'despachante' ? input.company : null, active: true, password: input.password }
-    managed.push(account)
-    audit(user, 'user_created', `${input.username} (${input.role}, ${input.company ?? 'ANA'})`)
+    const account: Account = {
+      id: `m${ACCOUNTS.length + 1}`, username: input.username, name: input.name, role: input.role,
+      company: hasCompany ? input.company : null, active: true, password: input.password,
+    }
+    ACCOUNTS.push(account)
+    audit(user, 'user_created', `${input.username} (${input.role}, ${input.company ?? '-'})`)
     const { password: _password, ...rest } = account
     return rest
   },
@@ -438,8 +501,8 @@ export const mockApi: Api = {
   async updateAccount(id, change) {
     await delay()
     const user = requireUser('ana_supervisor')
-    const target = managed.find((a) => a.id === id)
-    if (!target || !['despachante', 'ana'].includes(target.role)) throw new ApiError('NOT_FOUND', 'Conta não encontrada.')
+    const target = ACCOUNTS.find((a) => a.id === id)
+    if (!target || target.role === 'ana_supervisor' || target.id === user.id) throw new ApiError('NOT_FOUND', 'Conta não encontrada.')
     if (change.active !== undefined && change.active !== target.active) {
       target.active = change.active
       audit(user, change.active ? 'user_enabled' : 'user_disabled', target.username)
@@ -460,15 +523,8 @@ export const mockApi: Api = {
   },
 }
 
-type ManagedRow = ManagedAccount & { password: string }
-
 const airlineNames = ['TAP', 'easyJet']
 const airlinePrefixes: Record<string, string[]> = { TAP: ['TAP', 'TP'], easyJet: ['EZY', 'U2'] }
-const managed: ManagedRow[] = [
-  { id: 'm0', username: 'tap', name: 'Despachante TAP', email: 'tap@pistas.test', role: 'despachante', company: 'TAP', active: true, password: 'demo' },
-  { id: 'm00', username: 'easyjet', name: 'Despachante easyJet', email: 'easyjet@pistas.test', role: 'despachante', company: 'easyJet', active: true, password: 'demo' },
-  { id: 'm000', username: 'ana', name: 'Operações ANA', email: 'ana@pistas.test', role: 'ana', company: null, active: true, password: 'demo' },
-]
 const auditLog: AuditEntry[] = []
 
 function audit(user: Account, action: string, detail: string) {
@@ -477,7 +533,7 @@ function audit(user: Account, action: string, detail: string) {
 
 function airlineRows(): Airline[] {
   return airlineNames.map((name) => {
-    const mine = managed.filter((a) => a.role === 'despachante' && a.company === name)
+    const mine = ACCOUNTS.filter((a) => a.role === 'despachante' && a.company === name)
     return {
       name,
       prefixes: airlinePrefixes[name] ?? [],

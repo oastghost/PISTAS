@@ -1,4 +1,6 @@
 import type {
+  HandlingCompany,
+  HandlingCompanyAdmin,
   AircraftType,
   Airline,
   AuditEntry,
@@ -110,7 +112,7 @@ export const httpApi: Api = {
 
   listStands: () => call<Stand[]>('GET', '/stands'),
   listAircraftTypes: () => call<AircraftType[]>('GET', '/aircraft-types'),
-  listHandlers: () => call<string[]>('GET', '/handlers'),
+  listHandlers: () => call<HandlingCompany[]>('GET', '/handlers'),
   listReservations: () => call<Reservation[]>('GET', '/reservations'),
 
   requestStand: (input: StandRequest) => call<Reservation>('POST', '/reservations', input),
@@ -121,6 +123,7 @@ export const httpApi: Api = {
 
   createReport: (reservationId, text) => call<Report>('POST', '/reports', { reservationId, text }),
   listReports: () => call<Report[]>('GET', '/reports'),
+  decideReport: (reportId, decision) => call<Report>('POST', `/reports/${reportId}/decision`, { decision }),
 
   listAirlines: () => call<Airline[]>('GET', '/admin/airlines'),
   createAirline: (name, prefixes) => call<Airline>('POST', '/admin/airlines', { name, prefixes }),
@@ -128,6 +131,9 @@ export const httpApi: Api = {
     call<Airline>('POST', `/admin/airlines/${encodeURIComponent(name)}/prefixes`, { prefix }),
   removeAirlinePrefix: (name, prefix) =>
     call<Airline>('DELETE', `/admin/airlines/${encodeURIComponent(name)}/prefixes/${encodeURIComponent(prefix)}`),
+  listHandlingCompanies: () => call<HandlingCompanyAdmin[]>('GET', '/admin/handling-companies'),
+  createHandlingCompany: (name, lightAircraftOnly) =>
+    call<HandlingCompanyAdmin>('POST', '/admin/handling-companies', { name, lightAircraftOnly }),
   listAccounts: () => call<ManagedAccount[]>('GET', '/admin/users'),
   createAccount: (input: NewAccount) => call<ManagedAccount>('POST', '/admin/users', input),
   updateAccount: (id, change) => call<ManagedAccount>('PATCH', `/admin/users/${id}`, change),

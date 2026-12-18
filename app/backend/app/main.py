@@ -1,14 +1,9 @@
-import threading
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 import pymysql
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import notify
 from .admin import router as admin_router
 from .config import get_settings
 from .db import transaction
@@ -16,17 +11,8 @@ from .errors import ApiError, api_error_handler, database_error_handler, validat
 from .routes import router
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    stop = threading.Event()
-    if notify.enabled():
-        threading.Thread(target=notify.run_worker, args=(stop,), name="mail-outbox", daemon=True).start()
-    yield
-    stop.set()
-
-
 def create_app() -> FastAPI:
-    app = FastAPI(title="A PISTAS", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="A PISTAS", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(pymysql.MySQLError, database_error_handler)

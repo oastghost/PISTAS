@@ -153,6 +153,9 @@ def test_ana_removal_writes_notice_and_frees_the_stand_in_one_step(login, day):
     assert "CS-TNP" in notices[0]["message"] and "913 560 661" in notices[0]["message"]
     assert _count("SELECT COUNT(*) FROM stand_block WHERE stand_id = '114'") == 0
     assert _count("SELECT COUNT(*) FROM audit_log WHERE action = 'ana_removal'") == 1
+    # Remembered per aircraft, with the arrival flight kept as information.
+    sql = "SELECT COUNT(*) FROM removed_assignment WHERE registration = 'CS-TNP' AND flight_number = 'TP5'"
+    assert _count(sql) == 1
     # The stand is free for someone else, but the flight cannot return to it.
     assert login("easyjet").bid("114", start=day + 8 * H, flight="U21").status_code == 201
     again = tap.bid("114", start=day + 12 * H, flight="TP5", registration="CS-TNP")
@@ -187,7 +190,66 @@ def test_controller_report_reaches_ana(login, day):
     assert created.status_code == 201
     reports = ana.http.get("/api/reports").json()
     assert [r["text"] for r in reports] == ["Obstrução"]
+    assert reports[0]["decision"] is None
     assert login("tap").http.get("/api/reports").status_code == 403
+
+
+def _report(atc, reservation_id: str, text: str = "Obstrução") -> str:
+    return atc.http.post("/api/reports", json={"reservationId": reservation_id, "text": text}).json()["id"]
+
+
+def test_ana_removes_a_reported_allocation(login, day):
+    tap, atc, ana = login("tap"), login("atc"), login("ana")
+    res = tap.bid("114", start=day + 8 * H, registration="CS-TNP").json()
+    report_id = _report(atc, res["id"])
+
+    r = ana.http.post(f"/api/reports/{report_id}/decision", json={"decision": "removed"})
+    assert r.status_code == 200
+    assert r.json()["decision"] == "removed" and r.json()["decidedBy"] and r.json()["decidedAt"]
+    # Same effect as a direct removal: the stand is free and the airline is told.
+    assert _count("SELECT COUNT(*) FROM stand_block WHERE stand_id = '114'") == 0
+    assert "CS-TNP" in tap.http.get("/api/notices").json()[0]["message"]
+    assert _count("SELECT COUNT(*) FROM audit_log WHERE action = 'report_removed'") == 1
+    # The controller sees the outcome.
+    assert atc.http.get("/api/reports").json()[0]["decision"] == "removed"
+
+
+def test_ana_keeps_a_reported_allocation(login, day):
+    tap, atc, ana = login("tap"), login("atc"), login("ana")
+    res = tap.bid("114", start=day + 8 * H).json()
+    report_id = _report(atc, res["id"])
+
+    r = ana.http.post(f"/api/reports/{report_id}/decision", json={"decision": "kept"})
+    assert r.status_code == 200 and r.json()["decision"] == "kept"
+    assert _count("SELECT COUNT(*) FROM stand_block WHERE stand_id = '114'") == 1
+    assert tap.http.get("/api/notices").json() == []
+
+
+def test_report_is_decided_once_and_only_by_ana(login, day):
+    tap, atc, ana = login("tap"), login("atc"), login("ana")
+    res = tap.bid("114", start=day + 8 * H).json()
+    report_id = _report(atc, res["id"])
+    url = f"/api/reports/{report_id}/decision"
+
+    assert atc.http.post(url, json={"decision": "kept"}).status_code == 403  # read only
+    assert tap.http.post(url, json={"decision": "kept"}).status_code == 403
+    assert ana.http.post(url, json={"decision": "maybe"}).status_code == 400
+    assert ana.http.post(url, json={"decision": "kept"}).status_code == 200
+    again = ana.http.post(url, json={"decision": "removed"})
+    assert again.status_code == 409 and again.json()["code"] == "CONFLICT"
+    assert _count("SELECT COUNT(*) FROM stand_block WHERE stand_id = '114'") == 1
+    missing = f"/api/reports/{uuid.uuid4()}/decision"
+    assert ana.http.post(missing, json={"decision": "kept"}).status_code == 404
+
+
+def test_two_reports_on_one_allocation_both_removable(login, day):
+    tap, atc, ana = login("tap"), login("atc"), login("ana")
+    res = tap.bid("114", start=day + 8 * H).json()
+    first, second = _report(atc, res["id"]), _report(atc, res["id"], "Outra vez")
+    assert ana.http.post(f"/api/reports/{first}/decision", json={"decision": "removed"}).status_code == 200
+    # The allocation is already gone; the second report is closed without a second notice.
+    assert ana.http.post(f"/api/reports/{second}/decision", json={"decision": "removed"}).status_code == 200
+    assert len(tap.http.get("/api/notices").json()) == 1
 
 
 def test_handler_only_sees_its_own_requests(login, day):
@@ -259,3 +321,16 @@ def test_dispatcher_can_dismiss_notices_and_only_for_themselves(login, day):
     assert login("easyjet").http.post(f"/api/notices/{second['id']}/dismiss").status_code == 404
     assert tap.http.post("/api/notices/dismiss").status_code == 204
     assert tap.http.get("/api/notices").json() == []
+
+
+def test_light_aircraft_handlers_only_take_light_aircraft(login, day):
+    tap = login("tap")
+    airliner = tap.bid("114", start=day + 8 * H, flight="TP1", aircraft="A320", handler="Omni Handling")
+    assert airliner.status_code == 400 and "10 t" in airliner.json()["message"]
+    jet = tap.bid("114", start=day + 8 * H, flight="TP2", aircraft="FA7X", handler="Omni Handling")
+    assert jet.status_code == 201, jet.text
+    # Airliner handlers take any aircraft.
+    other = tap.bid("115", start=day + 8 * H, flight="TP3", aircraft="FA7X", handler="Menzies")
+    assert other.status_code == 201
+    types = {a["code"]: a["light"] for a in tap.http.get("/api/aircraft-types").json()}
+    assert types["FA7X"] and types["C56X"] and not types["A320"] and not types["CRJ2"]

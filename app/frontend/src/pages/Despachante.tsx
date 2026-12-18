@@ -54,6 +54,8 @@ export function Despachante() {
   }
 
   const aircraft = plan.data?.aircraft.find((a) => a.code === aircraftType)
+  const handlerTooSmall =
+    !!aircraft && !aircraft.light && !!handlers.data?.find((h) => h.name === handler)?.lightAircraftOnly
   const stands = plan.data?.stands ?? []
   const fits = (s: Stand) => !aircraft || s.maxWingspanM >= aircraft.wingspanM
   const apronNames = [...new Set(stands.map((s) => s.apron))]
@@ -299,11 +301,17 @@ export function Despachante() {
                 <select value={handler} onChange={(e) => touch(setHandler)(e.target.value)} required>
                   <option value="">Escolher empresa</option>
                   {(handlers.data ?? []).map((h) => (
-                    <option key={h} value={h}>
-                      {h}
+                    // A company licensed only for light aircraft cannot be picked for a bigger one.
+                    <option key={h.name} value={h.name} disabled={h.lightAircraftOnly && !!aircraft && !aircraft.light}>
+                      {h.lightAircraftOnly ? `${h.name} (só aeronaves até 10 t ou 20 lugares)` : h.name}
                     </option>
                   ))}
                 </select>
+                {handlerTooSmall && (
+                  <span className="hint error">
+                    A {handler} só está licenciada para aeronaves até 10 t ou 20 lugares. Escolha outra empresa.
+                  </span>
+                )}
               </label>
             )}
 
