@@ -1,7 +1,8 @@
 name: pistas
-# Full stack: nginx (TLS, rate limit) -> 3 backends -> 3-node Galera cluster.
+# Full stack: 2 frontends -> nginx load balancer -> 3 backends -> 3-node Galera cluster.
 #   docker compose up -d --build
-# Open https://localhost:8443 (self-signed certificate in development).
+# Open https://localhost:8443 (frontend1) or https://localhost:8444 (frontend2). Self-signed
+# certificates in development.
 # For a single database node during development see docker-compose.dev.yml.
 
 x-galera: &galera
@@ -37,15 +38,16 @@ x-backend: &backend
     SEED_PASSWORD: ${SEED_PASSWORD:-}
     WSREP_SYNC_WAIT: "1"
     ANA_PHONE: ${ANA_PHONE:-913 560 661}
-    # Alerts to ANA. Defaults to the Mailpit container below; for a real account set SMTP_HOST,
-    # SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_STARTTLS=true and MAIL_FROM in .env.
-    SMTP_HOST: ${SMTP_HOST-mailpit}
-    SMTP_PORT: ${SMTP_PORT:-1025}
-    SMTP_USER: ${SMTP_USER:-}
-    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-    SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
-    MAIL_FROM: ${MAIL_FROM:-pistas@pistas.test}
   networks: [db, app]
+
+x-frontend: &frontend
+  build:
+    context: .
+    dockerfile: frontend/Dockerfile
+  restart: unless-stopped
+  depends_on:
+    nginx: {condition: service_healthy}
+  networks: [web]
 
 services:
   galera1:
@@ -101,31 +103,34 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
-  # Catches every e-mail the backends send. Web UI and API: http://localhost:8025
-  mailpit:
-    image: axllent/mailpit:v1.21
-    restart: unless-stopped
-    environment:
-      MP_MAX_MESSAGES: "50000"
+  # The entry points: each frontend serves the web app over HTTPS and passes the API to nginx.
+  # Two of them, so users have a second address when one is down. Same build, same files.
+  frontend1:
+    <<: *frontend
+    hostname: frontend1
     ports:
-      - "127.0.0.1:8025:8025"
-    networks: [app]
+      - "127.0.0.1:8443:443"
+  frontend2:
+    <<: *frontend
+    hostname: frontend2
+    ports:
+      - "127.0.0.1:8444:443"
 
+  # Load balancer between the frontends (web network) and the backends (app network). No
+  # published port: the only way in is through a frontend.
   nginx:
     build:
       context: .
       dockerfile: nginx/Dockerfile
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8443:443"
-      - "127.0.0.1:8080:80"
     depends_on:
       backend1: {condition: service_healthy}
       backend2: {condition: service_healthy}
       backend3: {condition: service_healthy}
-    networks: [app]
+    networks: [web, app]
 
 networks:
+  web:
   db:
   app:
 

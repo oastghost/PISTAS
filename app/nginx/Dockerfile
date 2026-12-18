@@ -1,14 +1,4 @@
-# Build context is app. Builds the frontend and serves it with the proxy.
-FROM node:22-alpine AS web
-WORKDIR /web
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
-COPY frontend/ ./
-RUN npm run build
-
+# Build context is app. Load balancer between the frontends and the 3 backends. Internal only.
 FROM nginx:1.27-alpine
-RUN apk add --no-cache openssl
-COPY --from=web /web/dist /usr/share/nginx/html
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
-COPY nginx/10-selfsigned.sh /docker-entrypoint.d/10-selfsigned.sh
-RUN chmod +x /docker-entrypoint.d/10-selfsigned.sh
+HEALTHCHECK --interval=5s --timeout=3s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1/gateway-health || exit 1

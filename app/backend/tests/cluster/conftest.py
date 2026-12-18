@@ -19,7 +19,8 @@ import pytest
 from app.config import ROOT, Settings
 
 PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "pistas")
-URL = os.environ.get("PISTAS_URL", "https://localhost:8443")
+URL = os.environ.get("PISTAS_URL", "https://localhost:8443")  # frontend1
+URL2 = os.environ.get("PISTAS_URL2", "https://localhost:8444")  # frontend2
 NODES = ("galera1", "galera2", "galera3")
 SETTINGS = Settings()
 STANDS = [s["id"] for s in json.loads((ROOT / "db" / "seed" / "stands.json").read_text("utf-8"))]
@@ -94,23 +95,26 @@ def crash(service: str) -> None:
 
 
 def restore_cluster() -> None:
-    """Back to 3 synced nodes, 3 healthy backends, network connected."""
-    for service in (*NODES, "backend1", "backend2", "backend3"):
+    """Back to 3 synced nodes, 3 healthy backends, 2 frontends, network connected."""
+    services = (*NODES, "backend1", "backend2", "backend3", "frontend1", "frontend2")
+    for service in services:
         docker("update", "--restart=unless-stopped", container_id(service))
-    for service in (*NODES, "backend1", "backend2", "backend3"):
+    for service in services:
         compose("start", service)
     for node in NODES:  # the isolation test disconnects a node from the db network
         docker("network", "connect", f"{PROJECT}_db", container_id(node))
     wait_for(lambda: all(synced(n) for n in NODES), 180, "3 synced database nodes", 2)
     wait_for(lambda: cluster_size() == 3, 60, "cluster size 3")
     wait_for(
-        lambda: httpx.get(f"{URL}/health", verify=False, timeout=30).status_code == 200, 90, "nginx health"
+        lambda: httpx.get(f"{URL}/health", verify=False, timeout=30).status_code == 200,
+        90,
+        "health through frontend1 and nginx",
     )
 
 
 def clear_reservations() -> None:
     for table in (
-        "email_outbox",
+        "notice_read",
         "notice",
         "report",
         "stand_block",

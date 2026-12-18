@@ -1,4 +1,4 @@
-"""Fault tests T1 to T8, against the real Docker stack.
+"""Fault tests T1 to T9, against the real Docker stack.
 
 A database node "crash" is `docker kill` (no goodbye to the cluster). `docker stop` is a clean
 shutdown: the node leaves the cluster in an orderly way and the others keep quorum, even down to
@@ -14,7 +14,9 @@ import httpx
 from .conftest import (
     NODES,
     PROJECT,
+    SETTINGS,
     URL,
+    URL2,
     Client,
     cluster_size,
     compose,
@@ -57,7 +59,7 @@ def run_workers(client: Client, n: int, fault, fault_after_s: float = 1.0, retry
                 if retry
                 else client.http.post("/api/reservations", json=bodies[i])
             )
-        except Exception as exc:  # noqa: BLE001 - recorded and judged by the test
+        except Exception as exc:  # recorded and judged by the test
             results[i] = exc
 
     timer = threading.Timer(fault_after_s, fault)
@@ -74,7 +76,7 @@ def statuses(results) -> list:
 
 # T1: stop one database node during reservations. No visible errors, no duplicates.
 def test_t1_database_node_crash_during_reservations(tap):
-    bodies, results = run_workers(tap, 60, lambda: crash("galera2"))
+    _, results = run_workers(tap, 60, lambda: crash("galera2"))
     codes = statuses(results)
     assert codes.count(201) == 60, codes
     assert count("galera1") == 60
@@ -206,6 +208,37 @@ def test_t8_ana_removal_with_a_node_down(tap, ana):
     assert state("galera2") == ("removed", "1", "0")
     notices = tap.http.get("/api/notices").json()
     assert len(notices) == 1 and "114" in notices[0]["message"]
+
+
+# T9: one frontend container crashes. The second entry point (frontend2) keeps serving the web app
+# and the API, through the same nginx and backends. frontend1 comes back after a restart.
+def test_t9_frontend_crash_second_entry_point_keeps_working():
+    first = httpx.Client(base_url=URL, verify=False, timeout=10)
+    second = httpx.Client(base_url=URL2, verify=False, timeout=10)
+    index = first.get("/")
+    assert index.status_code == 200 and '<div id="root">' in index.text
+    assert second.get("/").text == index.text  # same build in both
+
+    crash("frontend1")
+    try:
+        first.get("/", timeout=3)
+        raise AssertionError("frontend1 still answers after the crash")
+    except httpx.HTTPError:
+        pass
+    codes = [second.get(path).status_code for _ in range(5) for path in ("/", "/ana", "/despachante")]
+    assert codes == [200] * len(codes), codes
+    # The API through the surviving entry point: health, a login and a reservation.
+    assert second.get("/health").status_code == 200
+    login = second.post("/api/auth/login", json={"username": "tap", "password": SETTINGS.seed_password})
+    assert login.status_code == 200
+    second.headers["Authorization"] = f"Bearer {login.json()['token']}"
+    assert second.post("/api/reservations", json=payload(0)).status_code == 201
+
+    docker("update", "--restart=unless-stopped", container_id("frontend1"))
+    compose("start", "frontend1")
+    health = ("inspect", "-f", "{{.State.Health.Status}}")
+    wait_for(lambda: "healthy" in docker(*health, container_id("frontend1")).stdout, 60, "frontend1 healthy")
+    wait_for(lambda: first.get("/").status_code == 200, 30, "frontend1 serving again")
 
 
 # Extra: the login rate limit at nginx.

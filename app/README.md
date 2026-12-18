@@ -4,36 +4,42 @@
 frontend/   React + Vite + TypeScript (fala com o backend em /api; VITE_USE_MOCK=true usa a API simulada)
 backend/    FastAPI, regras de reserva, testes
 db/         migrações numeradas, dados iniciais (stands do eAIP), spike do Galera
-docker-compose.yml       fase 2: nginx, 3 backends, cluster Galera de 3 nós
-docker-compose.dev.yml   fase 1: um só nó MariaDB, para desenvolvimento e testes
-nginx/                   proxy inverso (TLS, limite de logins) e frontend compilado
+docker-compose.yml       sistema completo: 2 frontends → nginx → 3 backends → cluster Galera de 3 nós
+docker-compose.dev.yml   um só nó MariaDB, para desenvolvimento e testes
+frontend/Dockerfile      compila o frontend e serve-o por HTTPS (frontend1 e frontend2); passa a API ao nginx
+nginx/                   balanceador interno: limite de logins e repartição pelos 3 backends
 ```
 
-## Arrancar o sistema completo (fase 2)
+## Arrancar o sistema completo
 
 ```bash
 cp .env.example .env          # preencher as palavras-passe e o JWT_SECRET
 docker compose up -d --build
 ```
 
-Abre em `https://localhost:8443` (certificado de desenvolvimento autoassinado). Arrancam 3 nós Galera,
-o migrate (aplica o esquema e o seed uma vez), 3 backends e o nginx.
+Abre em `https://localhost:8443` (frontend1) ou `https://localhost:8444` (frontend2), com certificados
+de desenvolvimento autoassinados. Arrancam 3 nós Galera, o migrate (aplica o esquema e o seed uma
+vez), 3 backends, o nginx e 2 frontends. O caminho é sempre frontend → nginx → backend → base de
+dados: os frontends estão na rede `web` com o nginx, o nginx e os backends na `app`, os backends e a
+base de dados na `db`. Só os frontends têm porta publicada.
 
 ```bash
 docker compose ps                              # estado
 docker compose stop galera2 && docker compose start galera2   # parar e voltar a juntar um nó
 ```
 
-Se o cluster inteiro tiver parado, o `galera1` arranca um cluster novo só se for o último nó a cair
-(`safe_to_bootstrap`). Caso contrário o MariaDB recusa. Ver `04_Documentacao_Tecnica/testes-de-faltas.md`.
+Se o cluster inteiro tiver parado de repente (por exemplo o Docker Desktop reiniciou), nenhum nó
+arranca sozinho, porque nenhum sabe se tem os dados mais recentes. Para recuperar, em `app`:
 
-### Alertas por e-mail
+```powershell
+.\db\galera\recover.ps1
+docker compose up -d --wait
+```
 
-Um reporte do controlador gera um e-mail para cada conta ANA e um banner na página da ANA. A pilha
-completa inclui o Mailpit: caixa de entrada em `http://localhost:8025`. Detalhes, configuração de
-uma conta real e a prova de escala em `04_Documentacao_Tecnica/alertas-por-email.md`.
+O script encontra o nó mais avançado e arranca o cluster a partir dele. Para o evitar, parar com
+`docker compose stop` antes de fechar o Docker. Ver `04_Documentacao_Tecnica/testes-de-faltas.md`.
 
-### Testes de faltas T1 a T8
+### Testes de faltas T1 a T9
 
 Param e matam contentores. Só correm com o sistema completo a funcionar e `PISTAS_CLUSTER=1`:
 
@@ -42,7 +48,7 @@ cd backend
 PISTAS_CLUSTER=1 .venv/Scripts/python -m pytest tests/cluster -v -s
 ```
 
-## Arrancar o backend em desenvolvimento (fase 1)
+## Arrancar o backend em desenvolvimento
 
 Precisa de Docker e Python 3.12 ou superior. Em `app`:
 
@@ -60,7 +66,7 @@ python -m venv .venv
 Tipos de aeronave: os 11 de `db/seed/aircraft_types.json` mais os de `db/seed/aircraft_types_extra.json`, gerado por `backend/scripts/import_aircraft.py` a partir de [whatisflying-db](https://github.com/laegsgaardTroels/whatisflying-db) (licença ODbL 1.0). As falhas e os valores errados dessa fonte são corrigidos em `db/seed/aircraft_corrections.json`, com a origem de cada um. Os valores são indicativos, não servem para operação real.
 
 Contas criadas pelo seed (todas com a palavra-passe `SEED_PASSWORD` do `.env`):
-`tap`, `tap2`, `easyjet`, `easyjet2` (despachantes), `ana`, `ana2`, `ana3` (operadores ANA), `supervisor` (supervisão ANA, gere companhias e contas, ver `04_Documentacao_Tecnica/contas-e-companhias.md`), `atc` (controlador), `menzies`, `portway` (ground handlers).
+`tap`, `tap2`, `easyjet`, `easyjet2` (despachantes), `ana`, `ana2`, `ana3` (operadores ANA), `supervisor` (supervisão ANA: gere companhias, empresas de assistência e contas de despachante, ANA, controlador e assistência em terra), `atc` (controlador), `menzies`, `portway`, `omni`, `safeport`, `execujet`, `gestavia`, `blueaviation` (assistência em terra; as cinco últimas só para aeronaves até 10 t ou 20 lugares, conforme a licença ANAC).
 Não existe registo de utilizadores na aplicação.
 
 ## Arrancar o frontend

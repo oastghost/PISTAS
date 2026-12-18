@@ -1,5 +1,5 @@
-# Phase 1: one database node for development and tests. The 3-node Galera cluster, the
-# 3 backend containers and nginx come in phase 2.
+# One database node for development and the backend tests. The full stack (nginx, 2 frontends,
+# 3 backends, 3-node Galera cluster) is docker-compose.yml.
 services:
   db:
     image: mariadb:11.4
