@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth'
 import { RoleLayout } from './components/Layout'
 import { Ana } from './pages/Ana'
 import { Contas } from './pages/Contas'
+import { Sistema } from './pages/Sistema'
 import { Controlador } from './pages/Controlador'
 import { Despachante } from './pages/Despachante'
 import { Handler } from './pages/Handler'
@@ -29,6 +30,7 @@ export default function App() {
           </Route>
           <Route element={<RoleLayout role="ana_supervisor" />}>
             <Route path="/contas" element={<Contas />} />
+            <Route path="/sistema" element={<Sistema />} />
           </Route>
           <Route element={<RoleLayout role="controlador" />}>
             <Route path="/controlador" element={<Controlador />} />

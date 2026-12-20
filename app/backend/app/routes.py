@@ -67,10 +67,13 @@ def login(body: LoginIn) -> LoginOut:
         row = cur.fetchone()
         # A disabled account fails exactly like a wrong password.
         ok = verify_password(row["password_hash"] if row else None, body.password) and bool(row["active"])
-        cur.execute(
-            "INSERT INTO audit_log (user_id, username, action) VALUES (%s, %s, %s)",
-            (row["id"] if row and ok else None, username[:40], "login" if ok else "login_failed"),
-        )
+        # In read-only mode (no quorum) the login is let through without its audit line: staff can
+        # still consult the plan, and the database cannot record anything until quorum is back.
+        if not cur.connection.read_only:
+            cur.execute(
+                "INSERT INTO audit_log (user_id, username, action) VALUES (%s, %s, %s)",
+                (row["id"] if row and ok else None, username[:40], "login" if ok else "login_failed"),
+            )
     if not ok or row is None:
         raise ApiError("INVALID_CREDENTIALS", "Utilizador ou palavra-passe incorretos.")
     user = CurrentUser(

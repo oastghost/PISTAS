@@ -19,6 +19,11 @@ ACCOUNTS = [
     ("tap2", "Despachante TAP (turno 2)", "despachante", "TAP"),
     ("easyjet", "Despachante easyJet", "despachante", "easyJet"),
     ("easyjet2", "Despachante easyJet (turno 2)", "despachante", "easyJet"),
+    ("lufthansa", "Despachante Lufthansa", "despachante", "Lufthansa"),
+    ("airfrance", "Despachante Air France", "despachante", "Air France"),
+    ("iberia", "Despachante Iberia", "despachante", "Iberia"),
+    ("emirates", "Despachante Emirates", "despachante", "Emirates"),
+    ("africana", "Despachante Africana Virtual Airways", "despachante", "Africana Virtual Airways"),
     ("supervisor", "Supervisão ANA", "ana_supervisor", None),
     ("ana", "Operações ANA", "ana", None),
     ("ana2", "Operações ANA (turno 2)", "ana", None),
@@ -48,7 +53,15 @@ HANDLING_COMPANIES = [
 
 
 # Flight number prefixes of the simulated airlines. Real ones are added by the supervisor.
-AIRLINE_PREFIXES = {"TAP": ["TAP", "TP"], "easyJet": ["EZY", "U2"]}
+AIRLINE_PREFIXES = {
+    "TAP": ["TAP", "TP"],
+    "easyJet": ["EZY", "U2"],
+    "Lufthansa": ["DLH", "LH"],
+    "Air France": ["AFR", "AF"],
+    "Iberia": ["IBE", "IB"],
+    "Emirates": ["UAE", "EK"],
+    "Africana Virtual Airways": ["AFV", "AV"],
+}
 
 
 def seed(password: str, **connection_overrides) -> None:

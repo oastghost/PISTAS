@@ -13,6 +13,7 @@ STATUS = {
     "CONFLICT": 409,
     "STAND_TOO_SMALL": 409,
     "STAND_UNAVAILABLE": 409,
+    "READ_ONLY": 409,
     "UNAVAILABLE": 503,
 }
 
@@ -37,6 +38,19 @@ async def database_error_handler(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=503,
         content={"code": "UNAVAILABLE", "message": "Serviço temporariamente indisponível. Tente novamente."},
+    )
+
+
+async def read_only_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    """Only one database node is left and it has no quorum: reads work, writes are refused.
+    409, not 503, so that the load balancers do not take the backend out or resend the write."""
+    return JSONResponse(
+        status_code=409,
+        content={
+            "code": "READ_ONLY",
+            "message": "O sistema está em modo só de consulta (base de dados sem quórum). "
+            "Não é possível gravar alterações agora. Tente novamente mais tarde.",
+        },
     )
 
 

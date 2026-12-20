@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Outlet } from 'react-router-dom'
+import { useReadOnly } from '../api/readOnly'
 import { useAuth } from '../auth'
 import { ROLE_LABEL } from '../format'
 import { ChangePassword } from '../pages/ChangePassword'
@@ -10,6 +11,7 @@ import type { Role } from '../types'
  */
 export function RoleLayout({ role }: { role: Role | Role[] }) {
   const { user, ready, logout } = useAuth()
+  const readOnly = useReadOnly()
 
   if (!ready) return <p className="empty">A carregar…</p>
   if (!user) return <Navigate to="/login" replace />
@@ -28,6 +30,7 @@ export function RoleLayout({ role }: { role: Role | Role[] }) {
           <nav aria-label="Secções">
             <NavLink to="/ana">Plano</NavLink>
             <NavLink to="/contas">Contas</NavLink>
+            <NavLink to="/sistema">Sistema</NavLink>
           </nav>
         )}
         <span className="who">
@@ -38,6 +41,13 @@ export function RoleLayout({ role }: { role: Role | Role[] }) {
           Terminar sessão
         </button>
       </header>
+      {readOnly && (
+        <p className="read-only-banner" role="status">
+          <strong>Modo só de consulta.</strong> A base de dados está a funcionar com um só nó, sem
+          quórum. Pode ver o plano, mas não é possível gravar pedidos nem alterações até os outros nós
+          voltarem.
+        </p>
+      )}
       <main className="page">
         <Outlet />
       </main>

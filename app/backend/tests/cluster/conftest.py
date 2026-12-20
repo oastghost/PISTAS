@@ -20,7 +20,6 @@ from app.config import ROOT, Settings
 
 PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "pistas")
 URL = os.environ.get("PISTAS_URL", "https://localhost:8443")  # frontend1
-URL2 = os.environ.get("PISTAS_URL2", "https://localhost:8444")  # frontend2
 NODES = ("galera1", "galera2", "galera3")
 SETTINGS = Settings()
 STANDS = [s["id"] for s in json.loads((ROOT / "db" / "seed" / "stands.json").read_text("utf-8"))]

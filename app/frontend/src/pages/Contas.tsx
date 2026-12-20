@@ -7,6 +7,8 @@ import type { ManagedAccount, ManagedRole } from '../types'
 
 const ACTION_LABEL: Record<string, string> = {
   airline_created: 'Companhia criada',
+  airline_removed: 'Companhia removida',
+  handling_company_removed: 'Empresa de assistência removida',
   handling_company_created: 'Empresa de assistência criada',
   report_removed: 'Reporte: alocação removida',
   report_kept: 'Reporte: alocação mantida',
@@ -123,6 +125,13 @@ export function Contas() {
     await run(() => api.removeAirlinePrefix(airline, prefix), `Prefixo ${prefix} removido de ${airline}.`)
   }
 
+  async function removeCompany(kind: 'airline' | 'handling', companyName: string, accounts: number) {
+    const lose = accounts > 0 ? ` As ${accounts} conta(s) ativa(s) são desativadas.` : ''
+    if (!window.confirm(`Remover ${companyName}?${lose} As alocações passadas mantêm o nome. Não é possível desfazer.`)) return
+    const remove = kind === 'airline' ? api.removeAirline : api.removeHandlingCompany
+    await run(() => remove(companyName), `${companyName} removida.`)
+  }
+
   async function toggle(a: ManagedAccount) {
     const verb = a.active ? 'Desativar' : 'Reativar'
     if (a.active && !window.confirm(`${verb} a conta ${a.username}? Perde o acesso imediatamente.`)) return
@@ -164,7 +173,7 @@ export function Contas() {
           </p>
         )}
 
-        <div className="split">
+        <div className="split split-wide">
           <section className="panel">
             <div className="panel-head">
               <h2>Companhias</h2>
@@ -175,6 +184,7 @@ export function Contas() {
                   <th>Companhia</th>
                   <th>Prefixos de voo</th>
                   <th>Despachantes ativos</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -182,42 +192,49 @@ export function Contas() {
                   <tr key={a.name}>
                     <td>{a.name}</td>
                     <td>
-                      {a.prefixes.length === 0 && <span className="muted">Nenhum. </span>}
-                      {a.prefixes.map((p) => (
-                        <span key={p} className="chip">
-                          {p}
-                          {a.prefixes.length > 1 && (
-                            <button type="button" className="chip-x" aria-label={`Remover ${p} de ${a.name}`} onClick={() => void removePrefix(a.name, p)}>
-                              ×
+                      <div className="tags">
+                        {a.prefixes.length === 0 && <span className="muted">Nenhum. </span>}
+                        {a.prefixes.map((p) => (
+                          <span key={p} className="tag">
+                            {p}
+                            {a.prefixes.length > 1 && (
+                              <button type="button" className="tag-x" aria-label={`Remover ${p} de ${a.name}`} onClick={() => void removePrefix(a.name, p)}>
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                        {newPrefix?.airline === a.name ? (
+                          <form className="inline-form" onSubmit={(e) => void addPrefix(e)}>
+                            <input
+                              value={newPrefix.value}
+                              onChange={(e) => setNewPrefix({ airline: a.name, value: e.target.value })}
+                              aria-label={`Novo prefixo de ${a.name}`}
+                              maxLength={3}
+                              size={4}
+                              required
+                            />
+                            <button className="primary small" disabled={busy}>
+                              Guardar
                             </button>
-                          )}
-                        </span>
-                      ))}
-                      {newPrefix?.airline === a.name ? (
-                        <form className="inline-form" onSubmit={(e) => void addPrefix(e)}>
-                          <input
-                            value={newPrefix.value}
-                            onChange={(e) => setNewPrefix({ airline: a.name, value: e.target.value })}
-                            aria-label={`Novo prefixo de ${a.name}`}
-                            maxLength={3}
-                            size={4}
-                            required
-                          />
-                          <button className="primary small" disabled={busy}>
-                            Guardar
+                            <button type="button" className="small" onClick={() => setNewPrefix(null)}>
+                              Cancelar
+                            </button>
+                          </form>
+                        ) : (
+                          <button type="button" className="small" onClick={() => setNewPrefix({ airline: a.name, value: '' })}>
+                            + Prefixo
                           </button>
-                          <button type="button" className="small" onClick={() => setNewPrefix(null)}>
-                            Cancelar
-                          </button>
-                        </form>
-                      ) : (
-                        <button type="button" className="small" onClick={() => setNewPrefix({ airline: a.name, value: '' })}>
-                          + Prefixo
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </td>
                     <td className="num">
                       {a.activeDispatchers} de {a.dispatchers}
+                    </td>
+                    <td className="actions">
+                      <button type="button" className="danger small" disabled={busy} onClick={() => void removeCompany('airline', a.name, a.activeDispatchers)}>
+                        Remover
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -326,6 +343,7 @@ export function Contas() {
                 <th>Empresa</th>
                 <th>Licença ANAC</th>
                 <th>Contas ativas</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -335,6 +353,11 @@ export function Contas() {
                   <td>{h.lightAircraftOnly ? 'Só aeronaves até 10 t ou 20 lugares' : 'Todas as aeronaves'}</td>
                   <td className="num">
                     {h.activeHandlers} de {h.handlers}
+                  </td>
+                  <td className="actions">
+                    <button type="button" className="danger small" disabled={busy} onClick={() => void removeCompany('handling', h.name, h.activeHandlers)}>
+                      Remover
+                    </button>
                   </td>
                 </tr>
               ))}

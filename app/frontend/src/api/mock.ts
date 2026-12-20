@@ -2,6 +2,7 @@ import type {
   HandlingCompany,
   Airline,
   AuditEntry,
+  SystemStatus,
   ManagedAccount,
   NewAccount,
   Notice,
@@ -446,6 +447,16 @@ export const mockApi: Api = {
     return airlineRows().find((a) => a.name === name)!
   },
 
+  async removeAirline(name) {
+    await delay()
+    const user = requireUser('ana_supervisor')
+    if (!airlineNames.includes(name)) throw new ApiError('NOT_FOUND', 'Companhia não encontrada.')
+    removeCompany(user, name, 'despachante', (r) => r.company === name)
+    airlineNames.splice(airlineNames.indexOf(name), 1)
+    delete airlinePrefixes[name]
+    audit(user, 'airline_removed', name)
+  },
+
   async listHandlingCompanies() {
     await delay()
     requireUser('ana_supervisor')
@@ -466,6 +477,16 @@ export const mockApi: Api = {
     HANDLERS.push({ name: clean, lightAircraftOnly })
     audit(user, 'handling_company_created', clean)
     return { name: clean, lightAircraftOnly, handlers: 0, activeHandlers: 0 }
+  },
+
+  async removeHandlingCompany(name) {
+    await delay()
+    const user = requireUser('ana_supervisor')
+    const index = HANDLERS.findIndex((h) => h.name === name)
+    if (index < 0) throw new ApiError('NOT_FOUND', 'Empresa de assistência não encontrada.')
+    removeCompany(user, name, 'handler', (r) => r.handler === name)
+    HANDLERS.splice(index, 1)
+    audit(user, 'handling_company_removed', name)
   },
 
   async listAccounts() {
@@ -503,6 +524,10 @@ export const mockApi: Api = {
     const user = requireUser('ana_supervisor')
     const target = ACCOUNTS.find((a) => a.id === id)
     if (!target || target.role === 'ana_supervisor' || target.id === user.id) throw new ApiError('NOT_FOUND', 'Conta não encontrada.')
+    const companies = target.role === 'despachante' ? airlineNames : target.role === 'handler' ? HANDLERS.map((h) => h.name) : null
+    if (change.active && companies && !companies.includes(target.company ?? '')) {
+      throw new ApiError('CONFLICT', `${target.company} foi removida. Esta conta já não pode ser reativada.`)
+    }
     if (change.active !== undefined && change.active !== target.active) {
       target.active = change.active
       audit(user, change.active ? 'user_enabled' : 'user_disabled', target.username)
@@ -521,6 +546,30 @@ export const mockApi: Api = {
     requireUser('ana_supervisor')
     return [...auditLog].reverse()
   },
+
+  // The demo has no containers: it shows the shape of the real stack, everything up.
+  async systemStatus(): Promise<SystemStatus> {
+    await delay()
+    requireUser('ana_supervisor')
+    const up = (name: string, detail: string | null = null) => ({ name, status: 'up' as const, detail })
+    const synced = 'Synced, cluster de 3'
+    return {
+      checkedAt: new Date().toISOString(),
+      readOnly: false,
+      tiers: [
+        { key: 'entrance', label: 'Entrada (HTTPS)', nodes: [up('entrada')], path: 'entrada' },
+        { key: 'frontend', label: 'Frontends', nodes: [up('frontend1'), up('frontend2')], path: 'frontend1' },
+        { key: 'gateway', label: 'Balanceadores (nginx)', nodes: [up('nginx'), up('nginx2')], path: 'nginx' },
+        { key: 'backend', label: 'Backends (FastAPI)', nodes: [up('backend1'), up('backend2'), up('backend3')], path: 'backend2' },
+        {
+          key: 'database',
+          label: 'Base de dados (Galera)',
+          nodes: [up('galera1', synced), up('galera2', synced), up('galera3', synced)],
+          path: 'galera2',
+        },
+      ],
+    }
+  },
 }
 
 const airlineNames = ['TAP', 'easyJet']
@@ -529,6 +578,18 @@ const auditLog: AuditEntry[] = []
 
 function audit(user: Account, action: string, detail: string) {
   auditLog.push({ id: auditLog.length + 1, at: new Date().toISOString(), username: user.username, action, detail })
+}
+
+/** As in the backend: refused while the company has upcoming allocations; its accounts are disabled. */
+function removeCompany(user: Account, name: string, role: Account['role'], mine: (r: Reservation) => boolean) {
+  const upcoming = state.reservations.filter((r) => mine(r) && r.status === 'approved' && new Date(r.end).getTime() > Date.now())
+  if (upcoming.length > 0) {
+    throw new ApiError('CONFLICT', `${name} ainda tem ${upcoming.length} alocação(ões) por concluir. Remova-as ou espere que terminem.`)
+  }
+  for (const a of ACCOUNTS.filter((a) => a.role === role && a.company === name && a.active)) {
+    a.active = false
+    audit(user, 'user_disabled', a.username)
+  }
 }
 
 function airlineRows(): Airline[] {

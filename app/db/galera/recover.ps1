@@ -14,17 +14,23 @@ $project = if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "
 foreach ($n in $nodes) { docker compose stop $n 2>$null | Out-Null }
 
 $cnf = (Resolve-Path (Join-Path $PSScriptRoot 'galera.cnf')).Path
-# The data files are encrypted (galera.cnf), so mariadbd needs the key to read them.
+# With encryption at rest (DB_ENCRYPTION_KEY in .env), mariadbd needs the key to read the files.
 $envFile = Join-Path $PSScriptRoot '..\..\.env'
 $key = (Get-Content $envFile | Where-Object { $_ -match '^DB_ENCRYPTION_KEY=' }) -replace '^DB_ENCRYPTION_KEY=', ''
-if ($key -notmatch '^[0-9a-fA-F]{64}$') { throw 'DB_ENCRYPTION_KEY missing or invalid in app/.env' }
+$encArgs = @()
 # No double quotes inside: Windows PowerShell 5.1 drops them when it calls docker.
-$keySetup = 'mkdir -p /run/pistas && echo 1\;$K > /run/pistas/keyfile && chown -R mysql:mysql /run/pistas'
+$keySetup = 'true'
+if ($key) {
+  if ($key -notmatch '^[0-9a-fA-F]{64}$') { throw 'DB_ENCRYPTION_KEY in app/.env must be 64 hex characters' }
+  $enc = (Resolve-Path (Join-Path $PSScriptRoot 'encryption.cnf')).Path
+  $encArgs = @('-v', "${enc}:/etc/mysql/conf.d/zz-encryption.cnf:ro")
+  $keySetup = 'mkdir -p /run/pistas && echo 1\;$K > /run/pistas/keyfile && chown -R mysql:mysql /run/pistas'
+}
 $best = $null
 $bestSeq = -2
 foreach ($n in $nodes) {
   $vol = "${project}_${n}-data"
-  $out = docker run --rm -e "K=$key" -v "${vol}:/var/lib/mysql" -v "${cnf}:/etc/mysql/conf.d/galera.cnf:ro" `
+  $out = docker run --rm -e "K=$key" -v "${vol}:/var/lib/mysql" -v "${cnf}:/etc/mysql/conf.d/galera.cnf:ro" @encArgs `
     --entrypoint sh mariadb:11.4 -c "$keySetup && exec mariadbd --user=mysql --wsrep-recover" 2>&1
   $line = $out | Select-String 'Recovered position:\s*\S+:(-?\d+)' | Select-Object -Last 1
   $seq = if ($line) { [int]$line.Matches[0].Groups[1].Value } else { -1 }

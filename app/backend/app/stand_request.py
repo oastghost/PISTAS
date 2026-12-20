@@ -74,9 +74,7 @@ class CSP:
 def is_consistent(csp, var, value, assignment):
     """A atribuição var=value não viola nenhuma restrição já totalmente instanciada."""
     trial = {**assignment, var: value}
-    return all(
-        c.satisfied(trial) for c in csp.constraints_on(var) if all(v in trial for v in c.scope)
-    )
+    return all(c.satisfied(trial) for c in csp.constraints_on(var) if all(v in trial for v in c.scope))
 
 
 def forward_check(csp, var, value, domains, assignment):

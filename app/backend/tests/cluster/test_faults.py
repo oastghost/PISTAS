@@ -1,4 +1,4 @@
-"""Fault tests T1 to T9, against the real Docker stack.
+"""Fault tests T1 to T10, against the real Docker stack.
 
 A database node "crash" is `docker kill` (no goodbye to the cluster). `docker stop` is a clean
 shutdown: the node leaves the cluster in an orderly way and the others keep quorum, even down to
@@ -17,7 +17,6 @@ from .conftest import (
     PROJECT,
     SETTINGS,
     URL,
-    URL2,
     Client,
     cluster_size,
     compose,
@@ -150,8 +149,9 @@ def test_t5_isolated_node_refuses_writes_others_continue(tap):
     assert_no_overlaps()
 
 
-# T6: two database nodes crash. No quorum: writes are refused cleanly and nothing is written.
-def test_t6_two_nodes_down_writes_refused(tap):
+# T6: two database nodes crash. The last node has no quorum: the plan can still be read from it,
+# every write is refused cleanly (409 READ_ONLY) and nothing is written.
+def test_t6_two_nodes_down_read_only(tap):
     assert tap.http.post("/api/reservations", json=payload(0)).status_code == 201
     crash("galera2")
     crash("galera3")
@@ -161,15 +161,23 @@ def test_t6_two_nodes_down_writes_refused(tap):
         "remaining node to lose the primary component",
     )
 
-    codes = [tap.http.post("/api/reservations", json=payload(i)).status_code for i in range(1, 6)]
-    assert set(codes) == {503}, codes
-    assert httpx.get(f"{URL}/health", verify=False, timeout=60).status_code == 503
+    plan = tap.http.get("/api/reservations")
+    assert plan.status_code == 200, plan.text
+    assert plan.headers.get("x-read-only") == "1"
+    assert len(plan.json()) == 1
+
+    refused = [tap.http.post("/api/reservations", json=payload(i)) for i in range(1, 6)]
+    assert {r.status_code for r in refused} == {409}, [r.status_code for r in refused]
+    assert {r.json()["code"] for r in refused} == {"READ_ONLY"}
+    health = httpx.get(f"{URL}/health", verify=False, timeout=60)
+    assert health.status_code == 200 and health.json()["status"] == "read_only"
 
     for service in ("galera2", "galera3"):
         compose("start", service)
     wait_for(lambda: cluster_size("galera1") == 3, 180, "cluster back to 3 nodes", 2)
     assert count("galera1") == 1, "a refused request must not leave anything behind"
-    assert tap.http.post("/api/reservations", json=payload(1)).status_code == 201
+    back = tap.http.post("/api/reservations", json=payload(1))
+    assert back.status_code == 201 and "x-read-only" not in back.headers
 
 
 # T7: restart a stopped node. It syncs and rejoins with the same data as the others.
@@ -211,58 +219,47 @@ def test_t8_ana_removal_with_a_node_down(tap, ana):
     assert len(notices) == 1 and "114" in notices[0]["message"]
 
 
-# T9: one frontend container crashes. The second entry point (frontend2) keeps serving the web app
-# and the API, through the same nginx and backends. frontend1 comes back after a restart.
-def test_t9_frontend_crash_second_entry_point_keeps_working():
-    first = httpx.Client(base_url=URL, verify=False, timeout=10)
-    second = httpx.Client(base_url=URL2, verify=False, timeout=10)
-    index = first.get("/")
+# T9: one frontend container crashes. The entrance passes every request to the other frontend:
+# same address, the web app and the API keep working. frontend1 comes back after a restart.
+def test_t9_frontend_crash_same_address_keeps_working():
+    client = httpx.Client(base_url=URL, verify=False, timeout=10)
+    index = client.get("/")
     assert index.status_code == 200 and '<div id="root">' in index.text
-    assert second.get("/").text == index.text  # same build in both
 
     crash("frontend1")
-    try:
-        first.get("/", timeout=3)
-        raise AssertionError("frontend1 still answers after the crash")
-    except httpx.HTTPError:
-        pass
-    codes = [second.get(path).status_code for _ in range(5) for path in ("/", "/ana", "/despachante")]
+    codes = [client.get(path).status_code for _ in range(5) for path in ("/", "/ana", "/despachante")]
     assert codes == [200] * len(codes), codes
-    # The API through the surviving entry point: health, a login and a reservation.
-    assert second.get("/health").status_code == 200
-    login = second.post("/api/auth/login", json={"username": "tap", "password": SETTINGS.seed_password})
+    assert client.get("/health").status_code == 200
+    login = client.post("/api/auth/login", json={"username": "tap", "password": SETTINGS.seed_password})
     assert login.status_code == 200
-    second.headers["Authorization"] = f"Bearer {login.json()['token']}"
-    assert second.post("/api/reservations", json=payload(0)).status_code == 201
+    client.headers["Authorization"] = f"Bearer {login.json()['token']}"
+    assert client.post("/api/reservations", json=payload(0)).status_code == 201
 
     docker("update", "--restart=unless-stopped", container_id("frontend1"))
     compose("start", "frontend1")
     health = ("inspect", "-f", "{{.State.Health.Status}}")
     wait_for(lambda: "healthy" in docker(*health, container_id("frontend1")).stdout, 60, "frontend1 healthy")
-    wait_for(lambda: first.get("/").status_code == 200, 30, "frontend1 serving again")
 
 
-# T10: one of the two load balancers crashes. Both frontends keep serving the API through the
-# other one (nginx2), because "nginx" resolves to both. nginx comes back after a restart.
-def test_t10_load_balancer_crash_other_one_takes_over():
-    client = httpx.Client(base_url=URL, verify=False, timeout=15)
-    crash("nginx")
-    time.sleep(1)
-    codes = [client.get("/health").status_code for _ in range(10)]
-    assert codes == [200] * len(codes), codes
-    login = client.post("/api/auth/login", json={"username": "tap", "password": SETTINGS.seed_password})
-    assert login.status_code == 200, login.text
-    client.headers["Authorization"] = f"Bearer {login.json()['token']}"
-    created = [client.post("/api/reservations", json=payload(i)).status_code for i in range(5)]
-    assert created == [201] * 5, created
-    second = httpx.Client(base_url=URL2, verify=False, timeout=15)
-    assert second.get("/health").status_code == 200
-
-    docker("update", "--restart=unless-stopped", container_id("nginx"))
-    compose("start", "nginx")
+# T10: one load balancer crashes, then the other. The frontends pass the API to the one left, on
+# the same address. At most one resend per request (same request id), as the browser does.
+def test_t10_load_balancer_crash_other_one_takes_over(tap):
     health = ("inspect", "-f", "{{.State.Health.Status}}")
-    wait_for(lambda: "healthy" in docker(*health, container_id("nginx")).stdout, 60, "nginx healthy")
-    assert_no_overlaps("galera1")
+    for i, balancer in enumerate(("nginx", "nginx2")):
+        crash(balancer)
+        bodies = [payload(i * 20 + j) for j in range(20)]
+        codes = [send_with_retry(tap, body, tries=2).status_code for body in bodies]
+        assert codes == [201] * len(codes), codes
+        assert httpx.get(f"{URL}/health", verify=False, timeout=10).status_code == 200
+        docker("update", "--restart=unless-stopped", container_id(balancer))
+        compose("start", balancer)
+        wait_for(
+            lambda b=balancer: "healthy" in docker(*health, container_id(b)).stdout, 60, f"{balancer} healthy"
+        )
+        # A restarted container can get a new address; the frontends re-read the name every 10 s.
+        time.sleep(12)
+    assert count("galera1") == 40
+    assert_no_overlaps()
 
 
 # Extra: the login rate limit at nginx.

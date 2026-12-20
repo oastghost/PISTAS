@@ -4,6 +4,7 @@ import type {
   AircraftType,
   Airline,
   AuditEntry,
+  SystemStatus,
   ManagedAccount,
   NewAccount,
   Notice,
@@ -14,6 +15,7 @@ import type {
   User,
 } from '../types'
 import { ApiError, type Api, type ApiErrorCode } from './client'
+import { setReadOnly } from './readOnly'
 
 /** Talks to the FastAPI backend. The Vite dev server and nginx both forward /api to it. */
 
@@ -49,10 +51,12 @@ interface ErrorBody {
   alternatives?: Stand[]
 }
 
+/** A gateway error or a lost connection, for example while a load balancer is replaced. */
+const TRANSIENT = new Set([502, 503, 504])
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`/api${path}`, {
+  const send = () =>
+    fetch(`/api${path}`, {
       method,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -60,9 +64,24 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
-  } catch {
+  // Sent again once only when that is safe: a read, or a request with a requestId, which the
+  // backend recognises when it arrives twice.
+  const repeatable = method === 'GET' || (typeof body === 'object' && body !== null && 'requestId' in body)
+  let response: Response | null = null
+  for (let attempt = 0; attempt < (repeatable ? 2 : 1); attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 300))
+    try {
+      response = await send()
+      if (!TRANSIENT.has(response.status)) break
+    } catch {
+      response = null
+    }
+  }
+  if (response === null) {
     throw new ApiError('UNAVAILABLE', 'Sem ligação ao servidor. Tente novamente dentro de instantes.')
   }
+
+  if (!TRANSIENT.has(response.status)) setReadOnly(response.headers.get('X-Read-Only') === '1')
 
   if (response.status === 429) {
     throw new ApiError('UNAVAILABLE', 'Demasiadas tentativas. Aguarde um minuto e tente novamente.')
@@ -131,11 +150,14 @@ export const httpApi: Api = {
     call<Airline>('POST', `/admin/airlines/${encodeURIComponent(name)}/prefixes`, { prefix }),
   removeAirlinePrefix: (name, prefix) =>
     call<Airline>('DELETE', `/admin/airlines/${encodeURIComponent(name)}/prefixes/${encodeURIComponent(prefix)}`),
+  removeAirline: (name) => call<void>('DELETE', `/admin/airlines/${encodeURIComponent(name)}`),
   listHandlingCompanies: () => call<HandlingCompanyAdmin[]>('GET', '/admin/handling-companies'),
   createHandlingCompany: (name, lightAircraftOnly) =>
     call<HandlingCompanyAdmin>('POST', '/admin/handling-companies', { name, lightAircraftOnly }),
+  removeHandlingCompany: (name) => call<void>('DELETE', `/admin/handling-companies/${encodeURIComponent(name)}`),
   listAccounts: () => call<ManagedAccount[]>('GET', '/admin/users'),
   createAccount: (input: NewAccount) => call<ManagedAccount>('POST', '/admin/users', input),
   updateAccount: (id, change) => call<ManagedAccount>('PATCH', `/admin/users/${id}`, change),
   listAudit: () => call<AuditEntry[]>('GET', '/admin/audit'),
+  systemStatus: () => call<SystemStatus>('GET', '/admin/system'),
 }

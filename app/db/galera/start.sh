@@ -7,17 +7,22 @@
 set -u
 me=$(hostname)
 
-# Key for the encryption at rest (galera.cnf). Same key on every node: rsync SST copies the
-# encrypted files between nodes as they are.
-case "${DB_ENCRYPTION_KEY:-}" in
-  *[!0-9a-fA-F]*|"") echo "pistas: DB_ENCRYPTION_KEY must be 64 hex characters"; exit 1 ;;
-esac
-if [ ${#DB_ENCRYPTION_KEY} -ne 64 ]; then echo "pistas: DB_ENCRYPTION_KEY must be 64 hex characters"; exit 1; fi
-mkdir -p /run/pistas
-printf '1;%s\n' "$DB_ENCRYPTION_KEY" > /run/pistas/keyfile
-chown -R mysql:mysql /run/pistas
-chmod 700 /run/pistas
-chmod 400 /run/pistas/keyfile
+# Optional encryption at rest (encryption.cnf), only when DB_ENCRYPTION_KEY is set. Same key on
+# every node: rsync SST copies the encrypted files between nodes as they are.
+if [ -n "${DB_ENCRYPTION_KEY:-}" ]; then
+  case "$DB_ENCRYPTION_KEY" in
+    *[!0-9a-fA-F]*) echo "pistas: DB_ENCRYPTION_KEY must be 64 hex characters"; exit 1 ;;
+  esac
+  if [ ${#DB_ENCRYPTION_KEY} -ne 64 ]; then echo "pistas: DB_ENCRYPTION_KEY must be 64 hex characters"; exit 1; fi
+  mkdir -p /run/pistas
+  printf '1;%s\n' "$DB_ENCRYPTION_KEY" > /run/pistas/keyfile
+  chown -R mysql:mysql /run/pistas
+  chmod 700 /run/pistas
+  chmod 400 /run/pistas/keyfile
+  cp /etc/mysql/pistas-encryption.cnf /etc/mysql/conf.d/zz-encryption.cnf
+else
+  rm -f /etc/mysql/conf.d/zz-encryption.cnf
+fi
 reachable=0
 for peer in galera1 galera2 galera3; do
   [ "$peer" = "$me" ] && continue

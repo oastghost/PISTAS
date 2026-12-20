@@ -145,6 +145,30 @@ export interface NewAccount {
   password: string
 }
 
+/** readonly: answers, but without quorum (reads only). */
+export type NodeStatus = 'up' | 'readonly' | 'down' | 'unknown'
+
+export interface SystemNode {
+  name: string
+  status: NodeStatus
+  detail: string | null
+}
+
+/** One layer of the deployment. `path` is the node of this layer that served the request. */
+export interface SystemTier {
+  key: 'entrance' | 'frontend' | 'gateway' | 'backend' | 'database'
+  label: string
+  nodes: SystemNode[]
+  path: string | null
+}
+
+export interface SystemStatus {
+  checkedAt: string
+  /** The answer came from a database node without quorum: nothing can be saved. */
+  readOnly: boolean
+  tiers: SystemTier[]
+}
+
 export interface AuditEntry {
   id: number
   at: string

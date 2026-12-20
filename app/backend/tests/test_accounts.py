@@ -275,3 +275,62 @@ def test_airline_list_counts_dispatchers(login, server):
     sup.http.patch(f"/api/admin/users/{a['id']}", json={"active": False})
     row = [x for x in sup.http.get("/api/admin/airlines").json() if x["name"] == name][0]
     assert (row["dispatchers"], row["activeDispatchers"]) == (2, 1)
+
+
+def test_supervisor_removes_an_airline(login, server, day):
+    sup = login("supervisor")
+    name = f"Gone {uuid.uuid4().hex[:6]}"
+    (prefix,) = _new_airline(sup, name)
+    account = _new_dispatcher(sup, server, name)
+    http = _login(server, account["username"])
+    bid = http.post(
+        "/api/reservations",
+        json={
+            "requestId": str(uuid.uuid4()),
+            "standId": "114",
+            "registration": "CS-RMV",
+            "flightNumber": f"{prefix}1",
+            "origin": "LEMD",
+            "aircraftType": "A320",
+            "start": (day + 8 * H).isoformat(),
+            "end": (day + 10 * H).isoformat(),
+            "handler": None,
+        },
+    )
+    assert bid.status_code == 201, bid.text
+    url = f"/api/admin/airlines/{name}"
+    assert login("ana").http.delete(url).status_code == 403
+    assert sup.http.delete(url).status_code == 409  # still has an upcoming allocation
+
+    assert login("ana").http.delete(f"/api/reservations/{bid.json()['id']}").status_code == 204
+    assert sup.http.delete(url).status_code == 204
+    assert sup.http.delete(url).status_code == 404
+    assert name not in [a["name"] for a in sup.http.get("/api/admin/airlines").json()]
+    # Its dispatcher is locked out and cannot be re-enabled; its prefix is free again.
+    assert _raw_login(server, account["username"], FINAL).status_code == 401
+    again = sup.http.patch(f"/api/admin/users/{account['id']}", json={"active": True})
+    assert again.status_code == 409
+    _new_airline(sup, f"New {uuid.uuid4().hex[:6]}", prefix)
+    actions = [e["action"] for e in sup.http.get("/api/admin/audit").json()[:3]]
+    assert "airline_removed" in actions
+
+
+def test_supervisor_removes_a_handling_company(login, server, day):
+    sup = login("supervisor")
+    name = f"Handling {uuid.uuid4().hex[:6]}"
+    assert sup.http.post("/api/admin/handling-companies", json={"name": name}).status_code == 201
+    handler = _new_account(sup, "handler", name).json()
+    url = f"/api/admin/handling-companies/{name}"
+
+    past = login("tap").bid("114", start=day + 8 * H, flight="TP1", handler=name)
+    assert past.status_code == 201, past.text
+    assert sup.http.delete(url).status_code == 409
+    assert login("ana").http.delete(f"/api/reservations/{past.json()['id']}").status_code == 204
+
+    assert sup.http.delete(url).status_code == 204
+    assert name not in [h["name"] for h in login("tap").http.get("/api/handlers").json()]
+    assert login("tap").bid("115", start=day + 8 * H, flight="TP2", handler=name).status_code == 400
+    # The removed request still names the company it was addressed to.
+    listed = login("ana").http.get("/api/reservations").json()
+    assert [r["handler"] for r in listed if r["id"] == past.json()["id"]] == [name]
+    assert _raw_login(server, handler["username"], PASSWORD).status_code == 401

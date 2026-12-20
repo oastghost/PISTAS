@@ -4,6 +4,7 @@ import type {
   AircraftType,
   Airline,
   AuditEntry,
+  SystemStatus,
   ManagedAccount,
   NewAccount,
   Notice,
@@ -16,6 +17,7 @@ import type {
 } from '../types'
 
 export type ApiErrorCode =
+  | 'READ_ONLY'
   | 'INVALID_CREDENTIALS'
   | 'SESSION_EXPIRED'
   | 'FORBIDDEN'
@@ -78,10 +80,16 @@ export interface Api {
   createAirline(name: string, prefixes: string[]): Promise<Airline>
   addAirlinePrefix(name: string, prefix: string): Promise<Airline>
   removeAirlinePrefix(name: string, prefix: string): Promise<Airline>
+  /** Refused while the airline has upcoming allocations. Disables its dispatcher accounts. */
+  removeAirline(name: string): Promise<void>
   listHandlingCompanies(): Promise<HandlingCompanyAdmin[]>
   createHandlingCompany(name: string, lightAircraftOnly: boolean): Promise<HandlingCompanyAdmin>
+  /** Refused while the company has upcoming allocations. Disables its handler accounts. */
+  removeHandlingCompany(name: string): Promise<void>
   listAccounts(): Promise<ManagedAccount[]>
   createAccount(input: NewAccount): Promise<ManagedAccount>
   updateAccount(id: string, change: { active?: boolean; password?: string }): Promise<ManagedAccount>
   listAudit(): Promise<AuditEntry[]>
+  /** Supervisor only: the path this request took and whether every node answers. */
+  systemStatus(): Promise<SystemStatus>
 }

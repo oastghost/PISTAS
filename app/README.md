@@ -4,28 +4,47 @@
 frontend/   React + Vite + TypeScript (fala com o backend em /api; VITE_USE_MOCK=true usa a API simulada)
 backend/    FastAPI, regras de reserva, testes
 db/         migrações numeradas, dados iniciais (stands do eAIP), spike do Galera
-docker-compose.yml       sistema completo: 2 frontends → 2 nginx → 3 backends → cluster Galera de 3 nós
+docker-compose.yml       sistema completo: entrada → 2 frontends → 2 nginx → 3 backends → cluster Galera de 3 nós
 docker-compose.dev.yml   um só nó MariaDB, para desenvolvimento e testes
-frontend/Dockerfile      compila o frontend e serve-o por HTTPS (frontend1 e frontend2); passa a API ao nginx
-nginx/                   balanceadores internos (nginx, nginx2): limite de logins e repartição pelos 3 backends
+frontend/Dockerfile      compila o frontend e serve-o por HTTPS (frontend1 e frontend2); passa a API aos 2 nginx
+entrada/                 a entrada: um só endereço HTTPS (:8443) à frente dos 2 frontends
+nginx/                   balanceador interno (nginx e nginx2): limite de logins e repartição pelos 3 backends
 ```
 
 ## Arrancar o sistema completo
 
 ```bash
-cp .env.example .env          # preencher as palavras-passe, o JWT_SECRET e a DB_ENCRYPTION_KEY
+cp .env.example .env          # preencher as palavras-passe e o JWT_SECRET
 docker compose up -d --build
 ```
 
-Abre em `https://localhost:8443` (frontend1) ou `https://localhost:8444` (frontend2), com certificados
-de desenvolvimento autoassinados. Arrancam 3 nós Galera, o migrate (aplica o esquema e o seed uma
-vez), 3 backends, 2 balanceadores nginx e 2 frontends. O caminho é sempre frontend → nginx → backend →
-base de dados: os frontends estão na rede `web` com os balanceadores, os balanceadores e os backends na
-`app`, os backends e a base de dados na `db`. Só os frontends têm porta publicada. Os dois balanceadores
-têm o mesmo nome na rede `web` (`nginx`): o frontend recebe os dois endereços e passa ao outro se um falhar.
+Abre em `https://localhost:8443`, com certificados de desenvolvimento autoassinados. Arrancam 3 nós
+Galera, o migrate (aplica o esquema e o seed uma vez), 3 backends, 2 balanceadores (nginx e nginx2,
+ambos ativos), 2 frontends e a entrada. O caminho é sempre entrada → frontend → nginx → backend →
+base de dados: a entrada e os frontends estão na rede `web` com os balanceadores, os balanceadores e
+os backends na `app`, os backends e a base de dados na `db`. Só a entrada tem porta publicada: um
+endereço único, que passa cada pedido a um frontend que responda. Num só PC a entrada é o único
+ponto sem réplica; em produção seria um par com IP partilhado (keepalived).
 
-Os dados da base de dados estão cifrados em repouso (AES, `db/galera/galera.cnf`) com a chave
-`DB_ENCRYPTION_KEY` do `.env`. Perder a chave é perder os dados. Ver `04_Documentacao_Tecnica/seguranca.md`.
+Cada sessão fica sempre no mesmo caminho: a entrada, os frontends e os balanceadores escolhem pelo
+token de sessão (`hash $http_authorization consistent`), e cada backend prefere o seu nó Galera.
+O caminho só muda se um dos nós cair, e volta ao original quando ele regressa. O login ainda não
+tem token, por isso passa sempre pelo mesmo balanceador: o limite de logins é de 5 por minuto. Cada frontend reparte a API pelos 2 balanceadores e passa ao outro se um falhar, e
+o browser repete uma vez uma leitura ou um pedido com identificador que receba 502, 503 ou 504.
+
+A supervisão tem a página **Sistema** (`/sistema`, API `GET /api/admin/system`): mostra por que
+entrada, frontend, balanceador, backend e nó Galera passou o pedido e se cada nó responde, atualizada a cada
+5 segundos. Parar um contentor (por exemplo `docker compose stop backend3`) põe-no a vermelho.
+
+Com dois nós Galera em queda, o nó que fica não tem quórum: o sistema passa a **modo só de
+consulta**. O plano continua visível e o login funciona, mas qualquer gravação é recusada (409
+`READ_ONLY`) e o browser mostra um aviso. Quando os nós voltam, o cluster refaz-se sozinho.
+
+Cifra em repouso (opcional): com `DB_ENCRYPTION_KEY` no `.env` (64 caracteres hexadecimais), os 3 nós
+cifram as tabelas, o redo log, o binlog e os ficheiros temporários com AES (`db/galera/encryption.cnf`).
+Sem a chave, a base de dados corre sem cifra. Perder a chave é perder os dados. Para a ligar num cluster
+que já tem dados, reiniciar um nó de cada vez (`docker compose up -d --no-deps galera3`, esperar
+`healthy`, depois `galera2` e `galera1`). Ver `04_Documentacao_Tecnica/seguranca.md`.
 
 ```bash
 docker compose ps                              # estado
@@ -79,6 +98,7 @@ Não existe registo de utilizadores na aplicação.
 cd frontend
 npm install
 npm run dev        # http://localhost:5173, reencaminha /api para o backend na porta 8000
+npm run dev:stack  # o mesmo, mas reencaminha /api para o sistema completo em Docker (frontend1)
 ```
 
 Sem backend: `VITE_USE_MOCK=true npm run dev` usa os dados simulados (contas `tap`, `ana`, ... com a

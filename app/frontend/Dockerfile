@@ -1,5 +1,5 @@
 # Build context is app. Builds the React app and serves it over HTTPS.
-# Two containers run this image (frontend1, frontend2). Each one passes the API to nginx.
+# Two containers run this image (frontend1, frontend2). Each one passes the API to the load balancers (nginx, nginx2).
 FROM node:22-alpine AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./

@@ -32,6 +32,12 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173"
 
+    # Container names of the other tiers, for the supervisor's system view (app/system.py).
+    topology_entrances: str = "entrada"
+    topology_frontends: str = "frontend1,frontend2"
+    topology_gateways: str = "nginx,nginx2"
+    topology_backends: str = "backend1,backend2,backend3"
+
     # Password for the seeded staff accounts, see app/seed.py.
     seed_password: str = ""
 

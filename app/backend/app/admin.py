@@ -1,6 +1,6 @@
 """Airlines and accounts, for the ana_supervisor role only.
 
-A supervisor can add airlines and ground handling companies, add dispatcher, ANA operator,
+A supervisor can add and remove airlines and ground handling companies, add dispatcher, ANA operator,
 controller and handler accounts, disable or re-enable them and set a new password. Supervisors
 themselves are not managed here (they come from the seed), and nobody can change their own
 account here. Passwords set
@@ -12,7 +12,7 @@ from datetime import UTC
 from typing import Annotated
 
 import pymysql
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from .db import DUPLICATE_KEY, error_code, transaction
 from .errors import ApiError
@@ -139,6 +139,52 @@ def remove_prefix(name: str, prefix: str, user: Supervisor) -> dict:
         return _one_airline(cur, name)
 
 
+def _remove_company(cur, user: CurrentUser, kind: str, name: str) -> None:
+    """Removes an airline or a handling company that has no upcoming allocation.
+
+    Its accounts are disabled (they would belong to nothing) and past allocations keep the name.
+    """
+    table, role, column, label, action = {
+        "airline": ("airline", "despachante", "company", "Companhia", "airline_removed"),
+        "handling": (
+            "handling_company",
+            "handler",
+            "handler",
+            "Empresa de assistência",
+            "handling_company_removed",
+        ),
+    }[kind]
+    cur.execute(f"SELECT name FROM {table} WHERE name = %s FOR UPDATE", (name,))
+    if cur.fetchone() is None:
+        raise ApiError("NOT_FOUND", f"{label} não encontrada.")
+    cur.execute(
+        f"SELECT COUNT(*) AS n FROM reservation WHERE {column} = %s "
+        "AND status = 'approved' AND ends_at > UTC_TIMESTAMP()",
+        (name,),
+    )
+    upcoming = int(cur.fetchone()["n"])
+    if upcoming:
+        raise ApiError(
+            "CONFLICT",
+            f"{name} ainda tem {upcoming} alocação(ões) por concluir. Remova-as ou espere que terminem.",
+        )
+    cur.execute("SELECT username FROM app_user WHERE company = %s AND role = %s AND active = 1", (name, role))
+    for account in cur.fetchall():
+        _audit(cur, user, "user_disabled", account["username"])
+    cur.execute("UPDATE app_user SET active = 0 WHERE company = %s AND role = %s", (name, role))
+    if kind == "airline":
+        cur.execute("DELETE FROM airline_prefix WHERE airline = %s", (name,))
+    cur.execute(f"DELETE FROM {table} WHERE name = %s", (name,))
+    _audit(cur, user, action, name)
+
+
+@router.delete("/airlines/{name}", status_code=204)
+def remove_airline(name: str, user: Supervisor) -> Response:
+    with transaction() as cur:
+        _remove_company(cur, user, "airline", name)
+    return Response(status_code=204)
+
+
 def _handling_rows(cur) -> list[dict]:
     cur.execute(
         "SELECT h.name, h.light_aircraft_only, COUNT(u.id) AS handlers, "
@@ -178,6 +224,13 @@ def create_handling_company(body: HandlingCompanyIn, user: Supervisor) -> dict:
         if error_code(exc) == DUPLICATE_KEY:
             raise ApiError("CONFLICT", "Já existe uma empresa de assistência com esse nome.") from None
         raise
+
+
+@router.delete("/handling-companies/{name}", status_code=204)
+def remove_handling_company(name: str, user: Supervisor) -> Response:
+    with transaction() as cur:
+        _remove_company(cur, user, "handling", name)
+    return Response(status_code=204)
 
 
 @router.get("/users", response_model=list[AccountOut])
@@ -231,6 +284,13 @@ def update_user(user_id: int, body: AccountPatch, user: Supervisor) -> dict:
             raise ApiError("NOT_FOUND", "Conta não encontrada.")
         if target["id"] == user.id:
             raise ApiError("FORBIDDEN", "Não pode alterar a sua própria conta aqui.")
+        if body.active and target["role"] in ("despachante", "handler"):
+            table = "airline" if target["role"] == "despachante" else "handling_company"
+            cur.execute(f"SELECT 1 FROM {table} WHERE name = %s", (target["company"],))
+            if cur.fetchone() is None:
+                raise ApiError(
+                    "CONFLICT", f"{target['company']} foi removida. Esta conta já não pode ser reativada."
+                )
         if body.active is not None and bool(target["active"]) != body.active:
             cur.execute("UPDATE app_user SET active = %s WHERE id = %s", (int(body.active), user_id))
             _audit(cur, user, "user_enabled" if body.active else "user_disabled", target["username"])
