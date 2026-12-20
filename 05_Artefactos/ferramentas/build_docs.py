@@ -1,4 +1,4 @@
-"""Builds the final report PDF from 01_Memoria_Descritiva/memoria.md, and the presentation PDF from slides.html.
+"""Builds the final report PDF from 01_Memoria_Descritiva/memoria.md, and the result figures.
 
     app/backend/.venv/Scripts/python 05_Artefactos/ferramentas/build_docs.py
 
@@ -240,18 +240,9 @@ def encryption_figure() -> Path:
     return out
 
 
-def slides() -> Path:
-    page = HERE / "slides.html"
-    out = REPO / "05_Artefactos" / "apresentacao_final.pdf"
-    render_pdf(page, out, port=9353)
-    return out
-
-
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["figures", "report", "slides"]
+    what = sys.argv[1:] or ["figures", "report"]
     if "figures" in what:
         print("figures:", fault_figure(), encryption_figure())
     if "report" in what:
         print("report:", report())
-    if "slides" in what:
-        print("slides:", slides())

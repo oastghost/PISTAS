@@ -24,6 +24,10 @@ Uma companhia tem **vários despachantes**. A ligação é `app_user.company` (t
 Página **Contas** (`/contas`), API em `/api/admin/*` (`backend/app/admin.py`):
 
 - Criar companhia (nome único). Um despachante só pode ser criado para uma companhia que exista.
+- Remover uma companhia ou uma empresa de assistência em terra (`DELETE /api/admin/airlines/{nome}`,
+  `DELETE /api/admin/handling-companies/{nome}`). Recusado (409) enquanto tiver alocações aprovadas
+  por concluir. As contas dela são desativadas e já não podem ser reativadas, os prefixos ficam
+  livres e as alocações passadas mantêm o nome (`airline_removed`, `handling_company_removed`).
 - Criar conta de despachante (com companhia) ou de operador ANA (sem companhia). Palavra-passe
   temporária com pelo menos 12 caracteres, guardada com Argon2id. O e-mail é obrigatório porque os
   operadores ANA e a supervisão recebem os alertas de reportes.

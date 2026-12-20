@@ -18,7 +18,7 @@ Num aeroporto, cada avião estacionado ocupa um stand, o lugar marcado onde emba
 
 O desafio técnico está na parte "tolerante a avarias". A regra que nunca pode falhar é que um stand não tenha duas reservas sobrepostas, nem quando vários despachantes pedem ao mesmo tempo, nem quando parte do sistema falha. Por isso a regra é imposta pela própria base de dados, e um pedido repetido por engano não cria uma reserva duplicada.
 
-Na versão final, nenhuma camada tem um único componente: dois frontends com HTTPS são as entradas, dois balanceadores nginx repartem a API por três backends FastAPI sem estado, e estes escrevem num cluster MariaDB Galera de três nós com replicação síncrona e quórum. A inteligência artificial é um solver de satisfação de restrições (CSP) escrito de raiz, com procura com retrocesso, forward checking e a heurística MRV, integrado no fluxo principal: cada pedido de stand passa por ele. A segurança inclui HTTPS, cifra dos dados em repouso nos três nós, palavras-passe com Argon2id, permissões por papel verificadas no backend, limite de tentativas de início de sessão e um registo de auditoria replicado. Os testes de faltas T1 a T10 matam contentores, nós da base de dados, um balanceador e um frontend durante o uso, e isolam um nó da rede: em nenhum cenário houve reservas duplicadas, e quando o cluster perde a maioria o sistema recusa escritas em vez de arriscar um erro. Faço o projeto sozinho, com dados reais dos stands do LPPT e voos e contas simulados.
+Na versão final, o utilizador abre um só endereço HTTPS (a entrada), que passa cada pedido a um de dois frontends; dois balanceadores nginx, ambos ativos, repartem a API por três backends FastAPI sem estado, e estes escrevem num cluster MariaDB Galera de três nós com replicação síncrona e quórum. A inteligência artificial é um solver de satisfação de restrições (CSP) escrito de raiz, com procura com retrocesso, forward checking e a heurística MRV, integrado no fluxo principal: cada pedido de stand passa por ele. A segurança inclui HTTPS, cifra dos dados em repouso nos três nós, palavras-passe com Argon2id, permissões por papel verificadas no backend, limite de tentativas de início de sessão e um registo de auditoria replicado. Os testes de faltas T1 a T10 matam contentores, nós da base de dados, os balanceadores e um frontend durante o uso, e isolam um nó da rede: em nenhum cenário houve reservas duplicadas. Quando o cluster perde a maioria, o sistema fica só de consulta: o plano continua visível, mas nada é gravado. Faço o projeto sozinho, com dados reais dos stands do LPPT e voos e contas simulados.
 
 ## 1. Contexto/ Introdução
 
@@ -49,13 +49,13 @@ O objetivo geral é permitir reservar stands no LPPT sem conflitos e com tolerâ
 | Controladores consultam o plano, reportam erros e veem a decisão | Cumprido |
 | Autenticação, hash de palavras-passe, permissões por papel, auditoria | Cumprido |
 | Cifra dos dados em trânsito (HTTPS) e em repouso | Cumprido |
-| Sem ponto único de falha em nenhuma camada (entrada, balanceador, backend, base de dados) | Cumprido e testado (T1 a T10) |
+| Sem ponto único de falha nas camadas de frontend, balanceador, backend e base de dados | Cumprido e testado (T1 a T10). A entrada é um só contentor num PC (secção 4.2) |
 
 ## 2. Processo
 
 ### 2.1. Metodologia utilizada
 
-Desenvolvimento ágil e incremental, em iterações curtas, cada uma terminada com uma versão a funcionar e registada em commits no GitHub. Na 1.ª fase construí o sistema completo num só nó, com a regra de não sobreposição validada antes de escrever o backend (um spike em InnoDB e em Galera). Na 2.ª fase distribuí o sistema por três backends e três nós de base de dados e testei falhas (T1 a T8). Na 3.ª fase integrei o módulo de IA do Milestone 2, retirei o que não acrescentava valor (os alertas por e-mail), acrescentei o segundo frontend e o segundo balanceador para eliminar os últimos pontos únicos de falha, ativei a cifra em repouso e repeti todos os testes (T1 a T10) com o código final. As decisões ficam registadas por escrito em `04_Documentacao_Tecnica/` e as medições em `06_Dados_Investigacao/`.
+Desenvolvimento ágil e incremental, em iterações curtas, cada uma terminada com uma versão a funcionar e registada em commits no GitHub. Na 1.ª fase construí o sistema completo num só nó, com a regra de não sobreposição validada antes de escrever o backend (um spike em InnoDB e em Galera). Na 2.ª fase distribuí o sistema por três backends e três nós de base de dados e testei falhas (T1 a T8). Na 3.ª fase integrei o módulo de IA do Milestone 2, retirei o que não acrescentava valor (os alertas por e-mail), acrescentei o segundo frontend, a entrada única à frente deles e o segundo balanceador, o modo só de consulta quando o cluster perde a maioria, a vista do sistema para o supervisor e a remoção de companhias, ativei a cifra em repouso e repeti todos os testes (T1 a T10) com o código final. As decisões ficam registadas por escrito em `04_Documentacao_Tecnica/` e as medições em `06_Dados_Investigacao/`.
 
 ### 2.2. Ferramentas utilizadas
 
@@ -65,8 +65,9 @@ Git e GitHub para o código e para o arquivo documental (https://github.com/oast
 
 | Camada | Tecnologia | Razão |
 |---|---|---|
-| Frontend (x2) | React, Vite, TypeScript, servido por nginx com TLS | Um ecrã por perfil; duas entradas independentes (`:8443` e `:8444`) |
-| Balanceadores (x2) | nginx 1.27, nome comum `nginx` na rede interna | Repartem a API pelos backends e reenviam pedidos falhados; limite de logins |
+| Entrada | nginx 1.27 com TLS, `https://localhost:8443` | Um só endereço; passa cada pedido a um frontend que responda |
+| Frontend (x2) | React, Vite, TypeScript, servido por nginx | Um ecrã por perfil; os dois são iguais e qualquer um pode cair |
+| Balanceadores (x2) | nginx 1.27, ambos ativos | Repartem a API pelos backends, reenviam pedidos falhados, limite de logins; cada sessão fica num caminho (hash do token) |
 | Backend (x3) | Python 3.12, FastAPI, em 3 contentores Docker | Sem estado, qualquer instância serve qualquer pedido |
 | Base de dados | MariaDB 11.4 em cluster Galera de 3 nós | Replicação síncrona e maioria (quórum) para decidir em caso de falha |
 | IA | Solver CSP próprio em Python (`stand_request.py`) | Escrito de raiz, só com a biblioteca standard |
@@ -83,22 +84,26 @@ O trabalho é individual e foi aprovado pelos docentes. Sou o responsável por t
 
 ### 3.1. Descrição da solução desenvolvida
 
-**Arquitetura.** O browser liga-se a um dos dois frontends por HTTPS (Figura 9). O frontend serve a aplicação React e passa os pedidos `/api` aos balanceadores. Os dois balanceadores têm o mesmo nome na rede interna (`nginx`), por isso o DNS do Docker devolve os dois endereços e o frontend passa ao outro se um não responder. Cada balanceador reparte os pedidos pelos três backends, idênticos e sem estado. Cada backend prefere um nó Galera diferente e passa para outro se este falhar. Os nós replicam de forma síncrona e só aceitam escritas enquanto tiverem a maioria (2 de 3). Há três redes Docker: `web` (frontends e balanceadores), `app` (balanceadores e backends) e `db` (backends e base de dados). Só os frontends têm porta publicada. Os componentes estão na Figura 10 e o modelo de dados na Figura 13.
+**Arquitetura.** O browser abre um só endereço, `https://localhost:8443` (Figura 9). A entrada termina o HTTPS e passa cada pedido a um dos dois frontends; se um não responder, passa ao outro e o utilizador não nota. O frontend serve a aplicação React e passa os pedidos `/api` aos dois balanceadores, ambos ativos, e salta o que não responder. Cada balanceador reparte os pedidos pelos três backends, idênticos e sem estado. A escolha do frontend, do balanceador e do backend é feita pelo token da sessão (hash consistente), por isso cada sessão segue um só caminho, e muda de caminho só quando um componente falha. Cada backend prefere um nó Galera diferente e passa para outro se este falhar. Os nós replicam de forma síncrona e só aceitam escritas enquanto tiverem a maioria (2 de 3). Há três redes Docker: `web` (entrada, frontends e balanceadores), `app` (balanceadores e backends) e `db` (backends e base de dados). Só a entrada tem porta publicada. Os componentes estão na Figura 10 e o modelo de dados na Figura 13.
 
 **A regra principal.** A tabela `stand_block` tem uma linha por reserva ativa e a restrição `UNIQUE (stand_id, occupied WITHOUT OVERLAPS)`. O período ocupado inclui 30 minutos de espera entre voos. A base de dados recusa qualquer reserva que se sobreponha, seja qual for o backend que a enviou. Cada pedido traz um identificador gerado pelo cliente, por isso repetir um pedido devolve a mesma reserva e nunca cria outra. É isto que torna seguro reenviar um POST falhado para outro balanceador ou outro backend (Figuras 11 e 12). Quando dois nós aceitam pedidos sobrepostos ao mesmo tempo, o perdedor recebe o erro 1213 e o backend repete o pedido, por isso o despachante só vê uma recusa verdadeira.
 
-**Tolerância a faltas.** Não há ponto único de falha: dois frontends, dois balanceadores, três backends e três nós. A falha é detetada em cada camada: o frontend e o balanceador detetam a ligação recusada ou o tempo esgotado (2 s) e passam ao seguinte; o nginx deixa de fora durante 5 s um backend que falhou duas vezes; o backend passa ao nó seguinte se a ligação falhar; o Galera deteta o nó que deixou de responder e recalcula a maioria; o `/health` devolve 503 quando o backend não consegue escrever; e o Docker reinicia os contentores que caem. O modelo de faltas está no Anexo B e os resultados dos testes na secção 3.4.
+**Tolerância a faltas.** Dois frontends, dois balanceadores, três backends e três nós: qualquer um deles pode cair sem parar o serviço. A falha é detetada em cada camada: a entrada, o frontend e o balanceador detetam a ligação recusada ou o tempo esgotado (2 s) e passam ao seguinte, deixando o que falhou de fora durante 5 s; o backend verifica `wsrep_ready` em cada ligação e passa ao nó seguinte se falhar (um nó sem maioria ainda responde a `SELECT 1`); o Galera deteta o nó que deixou de responder e recalcula a maioria; e o Docker reinicia os contentores que caem.
+
+**Modo só de consulta.** Se nenhum nó tiver maioria (dois de três em queda), o backend usa o nó que ainda responde só para leituras (`wsrep_dirty_reads`). O plano continua visível e o início de sessão funciona; qualquer gravação é recusada com 409 `READ_ONLY` e nada é escrito, por isso o nó sozinho nunca se afasta dos outros. As respostas levam o cabeçalho `X-Read-Only: 1` e o browser mostra o aviso "Modo só de consulta" (Figura 17). Quando os nós voltam, sincronizam sozinhos e o sistema volta a gravar. Na aviação, perder a escrita durante uns minutos é preferível a gravar reservas que os outros nós não veem.
+
+**Vista do sistema.** O supervisor tem uma página que mostra o estado de cada componente (entrada, frontends, balanceadores, backends e nós da base de dados) e o caminho seguido pelo seu próprio pedido (Figura 18). O modelo de faltas está no Anexo B e os resultados dos testes na secção 3.4.
 
 **Inteligência artificial: solver CSP.** O módulo `stand_request.py` (o protótipo do Milestone 2 de IA, ligado à aplicação) trata cada pedido como um problema de satisfação de restrições. A variável é o stand do avião; o domínio são os 84 stands reais do LPPT; as restrições são que a aeronave caiba (envergadura), que o stand esteja livre nesse período mais 30 minutos, e que a ANA não tenha retirado esse stand a essa matrícula. O motor é genérico (`Constraint`, `CSP`) e usa procura em profundidade com retrocesso, forward checking e a heurística MRV, com os valores preferidos tentados primeiro: o mesmo apron, depois a menor envergadura por usar. Em cada `POST /api/reservations`, `verify` diz se o pedido cumpre todas as regras e quais falham (`TOO_SMALL`, `OCCUPIED`, `REMOVED_BY_ANA`); se falhar, `alternatives` devolve até cinco stands válidos, ordenados, e o despachante aceita um com um clique (Figura 4). O módulo só lê: quem decide em definitivo é a base de dados, por isso um erro do solver nunca cria uma reserva duplicada. Foi validado contra um oráculo independente em 2000 cenários aleatórios (as 9602 propostas foram todas válidas e iguais às do oráculo), e responde em menos de 0,3 ms com o aeroporto cheio.
 
 **Segurança.**
-- Dados em trânsito: HTTPS com TLS 1.2 e 1.3 nos dois frontends, HSTS e cabeçalhos `X-Content-Type-Options` e `X-Frame-Options`. O certificado é autoassinado (ambiente de desenvolvimento).
-- Dados em repouso: os três nós cifram as tabelas, o redo log, o binlog e os ficheiros temporários com AES (`file_key_management`, `innodb_encrypt_tables = FORCE`). A chave vem de `DB_ENCRYPTION_KEY`, fora do repositório, e é escrita no arranque só dentro do contentor. Verificado: as 14 tabelas da PISTAS estão cifradas nos 3 nós e os ficheiros `.ibd` já não contêm texto legível (Figura 15).
+- Dados em trânsito: HTTPS com TLS 1.2 e 1.3 na entrada e nos frontends, HSTS e cabeçalhos `X-Content-Type-Options` e `X-Frame-Options`. O certificado é autoassinado (ambiente de desenvolvimento).
+- Dados em repouso (opcional, ativa nesta instalação quando `DB_ENCRYPTION_KEY` está definida): os três nós cifram as tabelas, o redo log, o binlog e os ficheiros temporários com AES (`file_key_management`, `innodb_encrypt_tables = FORCE`). A chave vem de `DB_ENCRYPTION_KEY`, fora do repositório, e é escrita no arranque só dentro do contentor. Verificado: as 14 tabelas da PISTAS estão cifradas nos 3 nós e os ficheiros `.ibd` já não contêm texto legível (Figura 15).
 - Palavras-passe guardadas só com Argon2id e sal aleatório, mínimo de 12 caracteres, mudança obrigatória no primeiro acesso. O início de sessão faz o mesmo trabalho quando o utilizador não existe, para não revelar quais as contas que existem.
 - Sessões com token JWT. O estado da conta é lido da base de dados em cada pedido, por isso uma conta desativada perde o acesso de imediato.
 - Permissões por papel verificadas no backend. Cada despachante só pede voos com os prefixos da sua companhia e só vê os avisos da sua companhia; cada empresa de assistência só vê os pedidos dirigidos a ela.
-- Os balanceadores limitam o início de sessão e a mudança de palavra-passe a 10 por minuto por endereço (resposta 429).
-- Registo de auditoria (`audit_log`) de inícios de sessão, falhas de início de sessão, remoções e decisões da ANA, criação e desativação de contas, companhias, prefixos e redefinições de palavra-passe, sem guardar palavras-passe. Fica no cluster, por isso está replicado nos três nós e sobrevive à falha de qualquer componente; a ação e o seu registo são gravados na mesma transação.
+- Os balanceadores limitam o início de sessão e a mudança de palavra-passe por endereço (5 por minuto em cada um, resposta 429). Os pedidos de início de sessão, ainda sem token, vão todos ao mesmo balanceador, por isso o limite efetivo é de 5 por minuto.
+- Registo de auditoria (`audit_log`) de inícios de sessão, falhas de início de sessão, remoções e decisões da ANA, criação e desativação de contas, criação e remoção de companhias, prefixos e redefinições de palavra-passe, sem guardar palavras-passe. Fica no cluster, por isso está replicado nos três nós e sobrevive à falha de qualquer componente; a ação e o seu registo são gravados na mesma transação.
 - Segredos em variáveis de ambiente, fora do repositório (só existe `.env.example`); a base de dados não tem porta publicada.
 
 ### 3.2. Funcionalidades principais
@@ -108,12 +113,13 @@ O trabalho é individual e foi aprovado pelos docentes. Sou o responsável por t
 - Quando o pedido é recusado: as regras violadas e até cinco stands alternativos propostos pelo solver CSP, aceites com um clique.
 - Revisão do plano pela ANA, que remove alocações e decide os reportes dos controladores (remover ou manter), com aviso à companhia (Figura 5).
 - Aviso à companhia quando uma alocação é removida, com o contacto da ANA; cada despachante marca os avisos como lidos.
-- Gestão de companhias, prefixos de voo, empresas de assistência e contas de todos os perfis pelo supervisor da ANA, com registo de alterações (Figura 6).
+- Gestão de companhias, prefixos de voo, empresas de assistência e contas de todos os perfis pelo supervisor da ANA, com registo de alterações (Figura 6). Uma companhia ou empresa só pode ser removida quando não tem alocações por concluir; as suas contas são desativadas e as alocações passadas mantêm o nome.
+- Vista do sistema para o supervisor, com o estado de cada componente (Figura 18).
 - Primeiro início de sessão com mudança obrigatória de palavra-passe.
 - Pedido de assistência em terra a uma das sete empresas licenciadas pela ANAC no LPPT; as cinco que só podem assistir aeronaves até 10 t ou 20 lugares são recusadas para aviões maiores (Figura 8).
 - Vista do controlador com o plano completo, botão de reporte e a decisão da ANA sobre cada reporte (Figura 7).
 - Início de sessão com permissões por papel (Figura 3).
-- Funcionamento mantido quando um frontend, um balanceador, um backend ou um nó da base de dados falha.
+- Funcionamento mantido quando um frontend, um balanceador, um backend ou um nó da base de dados falha, sempre no mesmo endereço; só de consulta quando o cluster perde a maioria.
 
 ### 3.3. Contributos relevantes
 
@@ -121,12 +127,12 @@ O trabalho é individual e foi aprovado pelos docentes. Sou o responsável por t
 - A regra de não sobreposição é garantida na base de dados, e não só no código, e foi verificada num cluster Galera de três nós antes de escrever o backend.
 - Escrevi um solver CSP de raiz e validei-o contra um oráculo em 2000 cenários, com medições de tempo e de qualidade das propostas.
 - Os pedidos são idempotentes, o que torna seguro o reenvio automático entre balanceadores e entre backends.
-- Eliminei todos os pontos únicos de falha da arquitetura e demonstrei-o com os testes T1 a T10 contra a pilha completa, incluindo o comportamento sem maioria e o procedimento de recuperação total.
+- Dupliquei todas as camadas por trás da entrada e demonstrei-o com os testes T1 a T10 contra a pilha completa, incluindo o modo só de consulta sem maioria e o procedimento de recuperação total.
 - Escrevi a documentação a pensar em quem não conhece aviação, com glossário (Anexo A).
 
 ### 3.4. Testes e resultados
 
-**Testes automáticos.** 70 testes unitários e de integração passam (`06_Dados_Investigacao/medicoes/testes.txt`): regras de reserva, concorrência (20 pedidos simultâneos, 1 aprovado), idempotência, contas e permissões, prefixos, primeiro acesso e o módulo de IA.
+**Testes automáticos.** 73 testes unitários e de integração passam (`06_Dados_Investigacao/medicoes/testes.txt`): regras de reserva, concorrência (20 pedidos simultâneos, 1 aprovado), idempotência, contas e permissões, remoção de companhias, prefixos, primeiro acesso, a vista do sistema e o módulo de IA.
 
 **Testes de faltas.** Executados com `docker kill` (queda abrupta, sem aviso ao cluster) contra o sistema completo, com o reinício automático do Docker desligado durante o teste para a avaria não ser escondida. Resultados em `06_Dados_Investigacao/medicoes/testes_cluster.txt` e na Figura 14.
 
@@ -140,16 +146,16 @@ O trabalho é individual e foi aprovado pelos docentes. Sou o responsável por t
 
 ### 4.1. Lições aprendidas
 
-Pôr a garantia na base de dados tornou o resto simples de raciocinar: os backends não precisam de coordenação entre si, e por isso foi fácil acrescentar redundância nas camadas de cima. Testar avarias a sério mostrou comportamentos que a teoria não prevê, como o erro 1213 numa corrida entre nós, ou o facto de uma queda abrupta custar a maioria enquanto uma paragem limpa não custa. Rever a arquitetura com os olhos de "o que acontece se isto cair?" levou-me a encontrar e eliminar os últimos pontos únicos de falha (o único balanceador e a única entrada). Retirar uma funcionalidade (os alertas por e-mail) que não acrescentava ao problema central também foi uma decisão importante. E reduzir o âmbito cedo, ainda na 1.ª entrega, foi o que tornou possível chegar a um sistema distribuído testado sozinho.
+Pôr a garantia na base de dados tornou o resto simples de raciocinar: os backends não precisam de coordenação entre si, e por isso foi fácil acrescentar redundância nas camadas de cima. Testar avarias a sério mostrou comportamentos que a teoria não prevê, como o erro 1213 numa corrida entre nós, ou o facto de uma queda abrupta custar a maioria enquanto uma paragem limpa não custa. Rever a arquitetura com os olhos de "o que acontece se isto cair?" levou-me a encontrar os últimos pontos únicos de falha (o único balanceador e os dois endereços dos frontends) e a resolvê-los, e a trocar a recusa total sem maioria por um modo só de consulta. Retirar uma funcionalidade (os alertas por e-mail) que não acrescentava ao problema central também foi uma decisão importante. E reduzir o âmbito cedo, ainda na 1.ª entrega, foi o que tornou possível chegar a um sistema distribuído testado sozinho.
 
 ### 4.2. Limitações
 
-- Assume-se que no máximo 1 dos 3 nós da base de dados falha ao mesmo tempo. Com dois nós em queda abrupta o sistema fica indisponível para escritas, por escolha.
+- Assume-se que no máximo 1 dos 3 nós da base de dados falha ao mesmo tempo. Com dois nós em queda abrupta o sistema fica só de consulta, por escolha.
 - Todos os contentores correm na mesma máquina: não foram testadas latência nem perda de pacotes entre máquinas, e a queda da própria máquina para tudo.
-- Um nó sem maioria recusa também leituras; não há modo só de leitura em partição.
+- A entrada é o único contentor sem réplica: num PC só um pode ter a porta 8443. Em produção seria um par com o mesmo endereço IP (keepalived).
+- Quando um balanceador cai, o primeiro pedido que lhe calha pode receber 504; o browser repete-o uma vez com o mesmo identificador.
 - A verificação de saúde do nginx é passiva e o certificado TLS é autoassinado.
 - A replicação entre nós Galera e o tráfego interno entre camadas não são cifrados (correm em redes Docker internas); a cache de replicação do Galera (`gcache`) não é cifrada. A chave de cifra em repouso está no `.env`, sem um gestor de chaves.
-- Cada balanceador conta o limite de logins por si: com os dois ativos, um endereço pode tentar até 20 vezes por minuto.
 - O módulo de IA verifica um pedido de cada vez; não otimiza o plano do dia inteiro, e "mesmo apron primeiro" pode propor um stand grande a um avião pequeno.
 - Os voos, as contas e as equipas de handling são simulados; não há ligação a sistemas reais da ANA ou dos handlers.
 - Não há recuperação de palavra-passe esquecida (só a supervisão a redefine).
@@ -157,7 +163,7 @@ Pôr a garantia na base de dados tornou o resto simples de raciocinar: os backen
 
 ### 4.3. Trabalho futuro
 
-Correr os nós em máquinas diferentes e medir latência e perdas de pacotes; cifrar a replicação Galera e o tráfego interno com TLS; guardar a chave de cifra num gestor de chaves; verificação de saúde ativa; modo de leitura degradado numa partição; um certificado TLS válido; recuperação de palavra-passe; pesquisa do aeroporto de origem pelo nome; e usar o solver para reorganizar o plano de um dia inteiro. Fora do âmbito atual, mas possíveis: mapa em tempo real, aplicação móvel e interface para pilotos.
+Correr os nós em máquinas diferentes e medir latência e perdas de pacotes; cifrar a replicação Galera e o tráfego interno com TLS; guardar a chave de cifra num gestor de chaves; duas entradas com o mesmo IP (keepalived) e verificação de saúde ativa; um certificado TLS válido; recuperação de palavra-passe; pesquisa do aeroporto de origem pelo nome; e usar o solver para reorganizar o plano de um dia inteiro. Fora do âmbito atual, mas possíveis: mapa em tempo real, aplicação móvel e interface para pilotos.
 
 ## 5. Imagens
 
@@ -202,7 +208,7 @@ A interface foi desenvolvida diretamente em código, primeiro contra uma API sim
 ### f) Artefactos produzidos
 
 ![](../02_Imagens/10_arquitetura.png)
-*Figura 9. Diagrama de implantação: 2 frontends, 2 balanceadores, 3 backends, cluster Galera de 3 nós*
+*Figura 9. Diagrama de implantação: entrada, 2 frontends, 2 balanceadores, 3 backends, cluster Galera de 3 nós*
 
 ![](../04_Documentacao_Tecnica/diagramas/02-componentes.png)
 *Figura 10. Diagrama de componentes: frontend, backend (rotas, segurança, reservas, módulo de IA) e base de dados*
@@ -229,14 +235,20 @@ A interface foi desenvolvida diretamente em código, primeiro contra uma API sim
 ![](../02_Imagens/02_despachante_pedido.png)
 *Figura 16. Página do despachante: pedido de stand, avisos da ANA, plano por hora e lista de pedidos*
 
-As Figuras 3 a 8 e 16 mostram o produto final em funcionamento.
+![](../02_Imagens/14_modo_so_consulta.png)
+*Figura 17. Modo só de consulta: dois nós da base de dados em baixo, o plano continua visível e as gravações são recusadas*
+
+![](../02_Imagens/15_supervisor_sistema.png)
+*Figura 18. Vista do sistema (supervisor): estado de cada componente e caminho do pedido*
+
+As Figuras 3 a 8 e 16 a 18 mostram o produto final em funcionamento.
 
 ## Ficheiros técnicos
 
 - **Arquitetura do sistema:** Figuras 9 e 10.
 - **Diagramas UML:** casos de uso (Figura 1), componentes (Figura 10), sequência (Figuras 11 e 12), implantação (Figura 9) e estados (Figura 2).
-- **Estrutura da base de dados:** Figura 13 e as migrações em `app/db/migrations/` (001 a 010).
-- **Capturas da aplicação:** Figuras 3 a 8 e 16.
+- **Estrutura da base de dados:** Figura 13 e as migrações em `app/db/migrations/` (001 a 011).
+- **Capturas da aplicação:** Figuras 3 a 8 e 16 a 18.
 - **Documentação técnica:** `04_Documentacao_Tecnica/` (módulo de IA, spike de não sobreposição, testes de faltas, contas e companhias, segurança).
 - **Repositório GitHub:** https://github.com/oastghost/PISTAS
 
@@ -262,17 +274,18 @@ As Figuras 3 a 8 e 16 mostram o produto final em funcionamento.
 
 **Faltas consideradas:** paragem (crash) e omissão de contentores e nós, e partição de rede de um nó. Não se consideram falhas bizantinas (componentes que mentem) nem a queda da máquina que aloja tudo.
 
-**Falhas simultâneas suportadas sem perda de serviço:** um frontend, um balanceador, até dois backends e um nó da base de dados, ao mesmo tempo.
+**Falhas simultâneas suportadas sem perda de serviço:** um frontend, um balanceador, até dois backends e um nó da base de dados, ao mesmo tempo. Com dois nós da base de dados em queda, o serviço continua só de consulta.
 
 | Componente | Deteção | Mecanismo que mantém o serviço | Impacto no utilizador | Perda de dados | Recuperação | Teste |
 |---|---|---|---|---|---|---|
-| Frontend | Ligação recusada no browser | O segundo frontend serve o site e a API | Usa o outro endereço (`:8444`) | Nenhuma | Docker reinicia o contentor | T9 |
-| Balanceador | Ligação recusada / 2 s no frontend | O frontend passa ao outro balanceador (mesmo nome) | Nenhum visível | Nenhuma | Docker reinicia; volta ao DNS | T10 |
+| Frontend | Ligação recusada / 2 s na entrada | A entrada passa o pedido ao outro frontend | Nenhum visível, mesmo endereço | Nenhuma | Docker reinicia o contentor | T9 |
+| Balanceador | Ligação recusada / 2 s no frontend | O frontend passa ao outro balanceador | No máximo um pedido repetido pelo browser | Nenhuma | Docker reinicia; o frontend volta a usá-lo | T10 |
 | Backend | Erro / 2 s no nginx (2 falhas → fora 5 s) | O nginx reenvia o pedido a outro backend; pedido idempotente | Nenhum visível | Nenhuma | Docker reinicia; o nginx volta a usá-lo | T2 |
 | Nó da base de dados | Ligação recusada no backend; Galera recalcula a vista | O backend passa ao nó seguinte; maioria 2 de 3 mantida | Nenhum visível | Nenhuma (replicação síncrona) | O nó volta e sincroniza por IST/SST | T1, T7, T8 |
 | Rede de um nó | Galera perde o contacto | O nó isolado fica sem maioria e recusa escritas; os outros continuam | Nenhum visível | Nenhuma | O nó volta a ligar-se e sincroniza | T5 |
-| Dois nós em queda | O nó restante fica `non-Primary` | Recusa escritas (503) em vez de arriscar duplicar | Pedidos recusados até voltar a maioria | Nenhuma | O cluster refaz-se quando os nós voltam | T6 |
+| Dois nós em queda | O nó restante fica `non-Primary` (`wsrep_ready` OFF) | Só de consulta: lê do nó restante, recusa gravações (409 `READ_ONLY`) | Vê o plano, não grava; aviso no ecrã | Nenhuma | O cluster refaz-se quando os nós voltam | T6 |
 | Pedidos simultâneos | Certificação Galera / `UNIQUE` | A base de dados aceita um e recusa os outros | Recusa com alternativas | Nenhuma | Não se aplica | T3, T4 |
+| Entrada | Ligação recusada no browser | Nenhum (único contentor num PC) | Sistema inacessível | Nenhuma | Docker reinicia o contentor | Manual |
 | Três nós em queda | Nenhum nó arranca sozinho (`safe_to_bootstrap`) | Indisponível | Sistema parado | Nenhuma confirmada | `recover.ps1` arranca o nó mais avançado | Manual |
 
 **Consistência entre réplicas:** a replicação Galera é síncrona e certificada: uma transação só é confirmada depois de todos os nós da maioria a aceitarem, e a regra `WITHOUT OVERLAPS` é verificada em cada nó. Os backends leem com `wsrep_sync_wait = 1`, por isso uma leitura vê sempre as escritas já confirmadas. Detalhes em `04_Documentacao_Tecnica/testes-de-faltas.md`.

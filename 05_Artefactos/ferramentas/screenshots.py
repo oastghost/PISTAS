@@ -96,6 +96,43 @@ def fill_day():
     return {"tap": tap, "atc": atc, "ana": ana, "supervisor": client("supervisor"), "menzies": client("menzies")}
 
 
+def compose(*args: str) -> str:
+    out = subprocess.run(["docker", "compose", *args], cwd=REPO / "app", capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def wait_until(check, seconds: float, what: str):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if check():
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(2)
+    raise TimeoutError(what)
+
+
+def health() -> str:
+    return httpx.get(URL + "/health", verify=False, timeout=30).json().get("status", "")
+
+
+def crash_two_nodes():
+    for node in ("galera2", "galera3"):
+        cid = compose("ps", "-q", node)
+        subprocess.run(["docker", "update", "--restart=no", cid], capture_output=True)
+        subprocess.run(["docker", "kill", cid], capture_output=True)
+    wait_until(lambda: health() == "read_only", 120, "read-only mode")
+
+
+def restore_nodes():
+    for node in ("galera2", "galera3"):
+        subprocess.run(["docker", "update", "--restart=unless-stopped", compose("ps", "-q", node)], capture_output=True)
+        compose("start", node)
+    wait_until(lambda: health() == "ok", 240, "cluster back with quorum")
+    print("database nodes back")
+
+
 def open_as(e: Edge, c, path: str, ready: str):
     e.goto(URL + "/login")
     e.js(f"sessionStorage.setItem('pistas-token', {c.token!r})")
@@ -192,6 +229,19 @@ def main():
         full_shot(e, "06_controlador.png")
         open_as(e, users["menzies"], "/handler", "Pedidos de assistência")
         full_shot(e, "07_handler.png")
+
+        open_as(e, users["supervisor"], "/sistema", "Por onde passa")
+        time.sleep(6)  # one refresh of the node states
+        full_shot(e, "15_supervisor_sistema.png")
+
+        # Read-only mode: two database nodes crash, the last one has no quorum. The plan stays visible
+        # and every write is refused. The nodes come back afterwards.
+        crash_two_nodes()
+        try:
+            open_as(e, users["ana"], "/ana", "Modo só de consulta")
+            full_shot(e, "14_modo_so_consulta.png")
+        finally:
+            restore_nodes()
     finally:
         e.close()
 

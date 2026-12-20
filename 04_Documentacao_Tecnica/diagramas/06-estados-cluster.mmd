@@ -2,7 +2,7 @@ stateDiagram-v2
   [*] --> TresNos
   TresNos: 3 nós (normal)
   DoisNos: 2 nós (quórum mantido, serviço normal)
-  UmNoSemQuorum: 1 nó sem quórum (non-Primary, recusa tudo, 503)
+  UmNoSemQuorum: 1 nó sem quórum (non-Primary): só consulta, gravações recusadas (409 READ_ONLY)
   UmNoLimpo: 1 nó após paragens limpas (continua a servir)
   Parado: 0 nós (safe_to_bootstrap)
   TresNos --> DoisNos: nó morre ou fica isolado (T1, T5)

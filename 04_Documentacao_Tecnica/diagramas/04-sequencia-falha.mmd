@@ -1,5 +1,6 @@
 sequenceDiagram
   actor D as Despachante
+  participant E as entrada
   participant F as frontend1
   participant N1 as nginx
   participant N2 as nginx2
@@ -8,10 +9,11 @@ sequenceDiagram
   participant G2 as galera2
   participant G1 as galera1
   Note over N1,G2: docker kill nginx, backend1 e galera2 (SIGKILL)
-  D->>F: POST /api/reservations (requestId = X)
+  D->>E: POST /api/reservations (requestId = X)
+  E->>F: passa a um frontend que responda
   F->>N1: tentativa 1
   N1--xF: ligação recusada / timeout (2 s)
-  F->>N2: tentativa 2 ("nginx" resolve para os dois)
+  F->>N2: tentativa 2 (o outro balanceador)
   N2->>B1: reencaminha
   B1--xN2: erro / timeout (2 s)
   Note over N2: backend1 marcado em falha 5 s (max_fails=2)
@@ -22,5 +24,6 @@ sequenceDiagram
   G1-->>B2: COMMIT (quórum 2 de 3 mantido)
   B2-->>N2: 201
   N2-->>F: 201
-  F-->>D: 201 aprovado (sem erro visível)
+  F-->>E: 201
+  E-->>D: 201 aprovado (sem erro visível)
   Note over D,G1: Reenvio do mesmo X devolve a mesma reserva (idempotente)

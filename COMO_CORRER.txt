@@ -1,0 +1,31 @@
+A PISTAS: como pôr a correr num computador novo
+================================================
+
+Precisa de: Docker Desktop (a correr). Mais nada: o Docker compila o frontend e o backend.
+A primeira vez demora alguns minutos (descarrega imagens e pacotes, precisa de internet).
+
+1. Abrir o PowerShell na pasta PISTAS\app
+2. Copiar .env.example para .env e preencher as palavras-passe e o JWT_SECRET
+   (a DB_ENCRYPTION_KEY é opcional: com ela, a base de dados fica cifrada em disco)
+3. docker compose up -d --build --wait
+4. Abrir no browser:
+     https://localhost:8443   (a entrada, que passa a um dos 2 frontends)
+   O certificado é autoassinado: aceitar o aviso do browser.
+
+Contas: tap, easyjet (despachantes), ana, supervisor, atc (controlador), menzies, portway, ...
+Palavra-passe de todas: a SEED_PASSWORD que está em app\.env
+
+Comandos úteis (em PISTAS\app):
+  docker compose ps                      estado dos contentores (todos devem estar healthy)
+  docker compose stop                    parar tudo de forma limpa (fazer isto antes de fechar o Docker)
+  docker compose start                   voltar a arrancar
+  docker kill pistas-galera2-1           derrubar uma base de dados (para mostrar a tolerância a faltas)
+  docker compose start galera2           voltar a ligá-la
+  docker kill pistas-frontend1-1         derrubar o frontend1 (continua a funcionar no mesmo endereço)
+
+Se o Docker fechar de repente e as bases de dados não arrancarem (galera1 em "Restarting"):
+  .\db\galera\recover.ps1
+  docker compose up -d --wait
+
+Mais detalhes: app\README.md
+ATENÇÃO: app\.env tem as palavras-passe e nunca vai para o Git.

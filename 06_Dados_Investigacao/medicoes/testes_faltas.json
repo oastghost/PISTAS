@@ -1,6 +1,6 @@
 {
- "run": "2026-12-20, código final, com cifra em repouso ativa e 2 balanceadores",
- "summary": "20/12/2026 · pilha completa em Docker (2 frontends, 2 balanceadores, 3 backends, Galera de 3 nós com cifra em repouso) · 12 de 12 testes passaram em 18 min · nenhuma reserva duplicada em nenhum cenário",
+ "run": "2026-12-20, código final (versão apresentada a 18/12), com cifra em repouso ativa",
+ "summary": "20/12/2026 · pilha completa em Docker (entrada, 2 frontends, 2 balanceadores, 3 backends, Galera de 3 nós com cifra em repouso) · 12 de 12 testes passaram em 17 min · nenhuma reserva duplicada em nenhum cenário",
  "tests": [
   {
    "id": "T1",
@@ -40,8 +40,8 @@
   {
    "id": "T6",
    "fault": "galera2 e galera3 mortos (2 de 3)",
-   "expected": "Escritas recusadas, nada escrito",
-   "result": "5 de 5 pedidos recusados com 503, /health em 503, 0 escritas; o cluster voltou a 3 nós e aceitou o pedido seguinte",
+   "expected": "Só de consulta: o plano lê-se, nada é gravado",
+   "result": "Plano lido (200, X-Read-Only: 1); 5 de 5 gravações recusadas com 409 READ_ONLY; /health em read_only; 0 escritas; o cluster voltou a 3 nós e o pedido seguinte foi aprovado sem X-Read-Only",
    "passed": true
   },
   {
@@ -61,15 +61,15 @@
   {
    "id": "T9",
    "fault": "Contentor frontend1 morto",
-   "expected": "A segunda entrada continua a servir",
-   "result": "frontend2 serviu o site, um login e uma reserva (201); frontend1 voltou após reinício",
+   "expected": "A entrada passa ao outro frontend, mesmo endereço",
+   "result": "15 de 15 páginas em 200, /health em 200, login e reserva (201) no mesmo endereço :8443; frontend1 voltou após reinício",
    "passed": true
   },
   {
    "id": "T10",
-   "fault": "Balanceador nginx morto",
-   "expected": "O outro balanceador assume",
-   "result": "10 de 10 /health em 200, login e 5 de 5 reservas aprovadas através do nginx2; frontend2 também respondeu; sem sobreposições",
+   "fault": "Balanceador nginx morto, depois nginx2",
+   "expected": "O outro balanceador assume, mesmo endereço",
+   "result": "20 de 20 reservas aprovadas com cada um parado (no máximo um reenvio com o mesmo identificador), /health em 200; 40 reservas, sem sobreposições",
    "passed": true
   },
   {

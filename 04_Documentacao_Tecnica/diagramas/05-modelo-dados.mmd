@@ -2,7 +2,7 @@ erDiagram
   airline ||--o{ airline_prefix : "tem prefixos"
   airline ||--o{ app_user : "despachantes (company)"
   handling_company ||--o{ app_user : "handlers (company)"
-  handling_company ||--o{ reservation : "handler pedido"
+  handling_company |o..o{ reservation : "handler pedido (nome, sem FK desde 011)"
   app_user ||--o{ reservation : "created_by"
   stand ||--o{ reservation : recebe
   aircraft_type ||--o{ reservation : "tipo"
@@ -58,7 +58,7 @@ erDiagram
     datetime starts_at
     datetime ends_at
     enum status "approved ou removed"
-    string handler FK
+    string handler
   }
   stand_block {
     string stand_id FK
