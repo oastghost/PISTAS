@@ -16,6 +16,9 @@
 <line x1="1460" y1="300" x2="1060" y2="300" stroke="#333" stroke-width="1.6"/>
 <line x1="1460" y1="760" x2="1060" y2="700" stroke="#333" stroke-width="1.6"/>
 <line x1="1460" y1="760" x2="1060" y2="820" stroke="#333" stroke-width="1.6"/>
+<line x1="140" y1="640" x2="800" y2="560" stroke="#333" stroke-width="1.6"/>
+<line x1="140" y1="900" x2="800" y2="850" stroke="#333" stroke-width="1.6"/>
+<line x1="920" y1="560" x2="1060" y2="340" stroke="#333" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#op)"/>
 <line x1="110" y1="826" x2="110" y2="752" stroke="#333" stroke-width="1.8" marker-end="url(#tri)"/>
 <line x1="840" y1="150" x2="640" y2="150" stroke="#333" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#op)"/>
 <line x1="520" y1="240" x2="520" y2="190" stroke="#333" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#op)"/>
@@ -46,6 +49,11 @@
 <text x="860" y="966" text-anchor="middle" font-size="19">Iniciar sessão</text>
 <ellipse cx="1200" cy="960" rx="120" ry="40" fill="#e8eef7" stroke="#1f4e79" stroke-width="1.8"/>
 <text x="1200" y="956" text-anchor="middle" font-size="19">Mudar</text><text x="1200" y="980" text-anchor="middle" font-size="19">palavra-passe</text>
+<ellipse cx="800" cy="560" rx="120" ry="40" fill="#e8eef7" stroke="#1f4e79" stroke-width="1.8"/>
+<text x="800" y="556" text-anchor="middle" font-size="19">Decidir reporte</text><text x="800" y="580" text-anchor="middle" font-size="19">(remover/manter)</text>
+<ellipse cx="800" cy="850" rx="120" ry="40" fill="#e8eef7" stroke="#1f4e79" stroke-width="1.8"/>
+<text x="800" y="846" text-anchor="middle" font-size="19">Gerir empresas</text><text x="800" y="870" text-anchor="middle" font-size="19">de assistência</text>
+<text x="1010" y="440" text-anchor="middle" font-size="16" font-style="italic" fill="#333" stroke="#f8fafd" stroke-width="5" paint-order="stroke">trata</text>
 <text x="740" y="140" text-anchor="middle" font-size="16" font-style="italic" fill="#333" stroke="#f8fafd" stroke-width="5" paint-order="stroke">«extend»</text>
 <text x="520" y="219" text-anchor="middle" font-size="16" font-style="italic" fill="#333" stroke="#f8fafd" stroke-width="5" paint-order="stroke">«extend»</text>
 <text x="1030" y="946" text-anchor="middle" font-size="16" font-style="italic" fill="#333" stroke="#f8fafd" stroke-width="5" paint-order="stroke">«include»</text>

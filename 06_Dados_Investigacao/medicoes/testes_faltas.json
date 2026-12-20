@@ -1,0 +1,90 @@
+{
+ "run": "2026-12-20, código final, com cifra em repouso ativa e 2 balanceadores",
+ "summary": "20/12/2026 · pilha completa em Docker (2 frontends, 2 balanceadores, 3 backends, Galera de 3 nós com cifra em repouso) · 12 de 12 testes passaram em 18 min · nenhuma reserva duplicada em nenhum cenário",
+ "tests": [
+  {
+   "id": "T1",
+   "fault": "Nó galera2 morto (SIGKILL) durante 60 pedidos de 4 fios",
+   "expected": "Sem erros visíveis, sem duplicados",
+   "result": "60 de 60 aprovados (201), 60 reservas, nenhuma sobreposição, cluster com 2 nós",
+   "passed": true
+  },
+  {
+   "id": "T2",
+   "fault": "Contentor backend1 parado durante 60 pedidos, com reenvio do mesmo identificador",
+   "expected": "O pedido reenviado funciona, uma reserva por pedido",
+   "result": "60 de 60 aprovados, 60 reservas, 60 identificadores distintos",
+   "passed": true
+  },
+  {
+   "id": "T3",
+   "fault": "20 pedidos simultâneos para o mesmo stand e hora",
+   "expected": "Exatamente 1 aprovado",
+   "result": "1 aprovado (201) e 19 recusados (409); 1 bloco no stand em cada um dos 3 nós",
+   "passed": true
+  },
+  {
+   "id": "T4",
+   "fault": "Mesmo identificador duas vezes, e 12 vezes em simultâneo",
+   "expected": "1 reserva por identificador",
+   "result": "Mesma reserva devolvida em todas as respostas; 2 reservas no total",
+   "passed": true
+  },
+  {
+   "id": "T5",
+   "fault": "galera3 desligado da rede da base de dados",
+   "expected": "O nó isolado recusa escritas, os outros continuam",
+   "result": "galera3 passou a non-Primary e recusou a escrita (erro 1047); 10 de 10 pedidos aprovados pelos outros dois nós",
+   "passed": true
+  },
+  {
+   "id": "T6",
+   "fault": "galera2 e galera3 mortos (2 de 3)",
+   "expected": "Escritas recusadas, nada escrito",
+   "result": "5 de 5 pedidos recusados com 503, /health em 503, 0 escritas; o cluster voltou a 3 nós e aceitou o pedido seguinte",
+   "passed": true
+  },
+  {
+   "id": "T7",
+   "fault": "galera2 morto, 15 reservas feitas, galera2 reiniciado",
+   "expected": "Sincroniza e volta a juntar-se",
+   "result": "galera2 voltou a Synced; 15 reservas iguais nos 3 nós, sem sobreposições",
+   "passed": true
+  },
+  {
+   "id": "T8",
+   "fault": "ANA remove uma alocação com galera2 morto",
+   "expected": "Remoção, aviso e bloco libertado na mesma transação",
+   "result": "Estado removed, 1 aviso e 0 blocos em galera1 e galera3, e em galera2 depois de voltar; o despachante vê o aviso",
+   "passed": true
+  },
+  {
+   "id": "T9",
+   "fault": "Contentor frontend1 morto",
+   "expected": "A segunda entrada continua a servir",
+   "result": "frontend2 serviu o site, um login e uma reserva (201); frontend1 voltou após reinício",
+   "passed": true
+  },
+  {
+   "id": "T10",
+   "fault": "Balanceador nginx morto",
+   "expected": "O outro balanceador assume",
+   "result": "10 de 10 /health em 200, login e 5 de 5 reservas aprovadas através do nginx2; frontend2 também respondeu; sem sobreposições",
+   "passed": true
+  },
+  {
+   "id": "Extra",
+   "fault": "25 tentativas de login falhadas seguidas",
+   "expected": "Limite por endereço",
+   "result": "1.º pedido 401, a partir do limite 429",
+   "passed": true
+  },
+  {
+   "id": "Extra",
+   "fault": "Paragem limpa (docker stop) de 2 nós",
+   "expected": "O serviço continua no último nó",
+   "result": "Cluster de 1 nó a servir; pedido aprovado (201)",
+   "passed": true
+  }
+ ]
+}

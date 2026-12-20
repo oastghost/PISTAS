@@ -1,25 +1,26 @@
 flowchart LR
-  subgraph fe["Frontend (React + Vite + TypeScript)"]
-    pages["Páginas: Despachante · Ana · Controlador · Handler · Contas"]
-    api["api/client.ts (HTTP + token)"]
+  subgraph fe["Frontend (React + Vite + TypeScript), servido por frontend1/frontend2"]
+    pages["Páginas: Despachante · Ana · Contas (supervisor)<br/>Controlador · Handler · Login · ChangePassword"]
+    api["api/http.ts (HTTPS + token JWT)"]
     pages --> api
   end
-  subgraph be["Backend (FastAPI)"]
-    routes["routes.py / admin.py<br/>endpoints /api"]
-    sec["security.py<br/>Argon2id + JWT"]
-    res["reservations.py<br/>regras, idempotência, repetição"]
-    ia["stand_request.py<br/>módulo de IA (CSP próprio)"]
-    notify["notify.py<br/>thread de envio de e-mail"]
+  subgraph be["Backend (FastAPI), 3 instâncias iguais"]
+    routes["routes.py<br/>reservas, avisos, reportes e decisões"]
+    admin["admin.py<br/>companhias, prefixos, handlers, contas, auditoria"]
+    sec["security.py<br/>Argon2id · JWT · permissões por papel"]
+    res["reservations.py<br/>regras, idempotência, repetição (1213)"]
+    ia["stand_request.py<br/>módulo de IA: verificar e propor alternativas"]
     dbm["db.py<br/>ligação, failover entre nós"]
     routes --> sec
+    admin --> sec
     routes --> res
     res --> ia
     res --> dbm
-    notify --> dbm
+    admin --> dbm
   end
-  subgraph data["MariaDB Galera"]
-    tables[("reservation · stand_block<br/>notice · report · audit_log<br/>email_outbox · app_user")]
+  subgraph data["MariaDB Galera (3 nós)"]
+    tables[("reservation · stand_block · notice · notice_read<br/>report · removed_assignment · audit_log<br/>app_user · airline · airline_prefix<br/>handling_company · stand · aircraft_type")]
   end
-  api -- "HTTPS /api" --> routes
+  api -- "HTTPS /api (via nginx)" --> routes
+  api -- "HTTPS /api/admin" --> admin
   dbm --> tables
-  notify -- SMTP --> smtp["Servidor de e-mail"]

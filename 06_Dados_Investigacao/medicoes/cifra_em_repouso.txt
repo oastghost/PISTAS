@@ -1,0 +1,13 @@
+$ SELECT nó, tamanho do cluster, contas, tabelas cifradas, redo log e binlog cifrados
+galera1	3	16	14 de 14	FORCE	1	1
+galera2	3	16	14 de 14	FORCE	1	1
+galera3	3	16	14 de 14	FORCE	1	1
+
+$ grep -c "tap" /var/lib/mysql/pistas/app_user.ibd     (nome de utilizador em texto legível?)
+0
+$ grep -c "CS-T" /var/lib/mysql/pistas/reservation.ibd   (matrículas em texto legível?)
+0
+$ SELECT username FROM pistas.app_user LIMIT 3     (pela base de dados, com a chave)
+ana
+ana2
+ana3

@@ -50,5 +50,5 @@ formato.
 - `scripts/measure_ai.py`: tempos e qualidade em cenários dinâmicos, resultados em
   `06_Dados_Investigacao/medicoes/`.
 
-Os diagramas `diagramas/02-componentes.png` e `03-sequencia-reserva.png` são anteriores a esta mudança; as
-fontes `.mmd` já estão atualizadas.
+O módulo aparece nos diagramas `diagramas/02-componentes.png` (componente `stand_request.py`) e
+`diagramas/03-sequencia-reserva.png` (chamadas `verify` e `alternatives` em cada pedido).
