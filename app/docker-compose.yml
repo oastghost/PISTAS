@@ -1,5 +1,5 @@
 name: pistas
-# Full stack: 2 frontends -> nginx load balancer -> 3 backends -> 3-node Galera cluster.
+# Full stack: 2 frontends -> 2 nginx load balancers -> 3 backends -> 3-node Galera cluster.
 #   docker compose up -d --build
 # Open https://localhost:8443 (frontend1) or https://localhost:8444 (frontend2). Self-signed
 # certificates in development.
@@ -15,6 +15,7 @@ x-galera: &galera
     MARIADB_USER: ${DB_USER:-pistas}
     MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     BOOTSTRAP_NODE: ${BOOTSTRAP_NODE:-galera1}
+    DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:?set DB_ENCRYPTION_KEY in .env}
   healthcheck:
     test: ["CMD-SHELL", "mariadb -uroot -p$$MARIADB_ROOT_PASSWORD -N -e \"SHOW STATUS LIKE 'wsrep_local_state_comment'\" | grep -q Synced"]
     interval: 5s
@@ -47,6 +48,7 @@ x-frontend: &frontend
   restart: unless-stopped
   depends_on:
     nginx: {condition: service_healthy}
+    nginx2: {condition: service_healthy}
   networks: [web]
 
 services:
@@ -116,18 +118,30 @@ services:
     ports:
       - "127.0.0.1:8444:443"
 
-  # Load balancer between the frontends (web network) and the backends (app network). No
-  # published port: the only way in is through a frontend.
+  # Load balancers between the frontends (web network) and the backends (app network). No
+  # published port: the only way in is through a frontend. Two of them under the same name
+  # (alias "nginx" on the web network): Docker's DNS gives the frontends both addresses, and a
+  # frontend moves to the other one when one is down. One balancer is not a single point of failure.
   nginx:
-    build:
-      context: .
-      dockerfile: nginx/Dockerfile
-    restart: unless-stopped
-    depends_on:
-      backend1: {condition: service_healthy}
-      backend2: {condition: service_healthy}
-      backend3: {condition: service_healthy}
-    networks: [web, app]
+    <<: &lb
+      build:
+        context: .
+        dockerfile: nginx/Dockerfile
+      restart: unless-stopped
+      depends_on:
+        backend1: {condition: service_healthy}
+        backend2: {condition: service_healthy}
+        backend3: {condition: service_healthy}
+    hostname: nginx1
+    networks:
+      web: {aliases: [nginx]}
+      app:
+  nginx2:
+    <<: *lb
+    hostname: nginx2
+    networks:
+      web: {aliases: [nginx]}
+      app:
 
 networks:
   web:

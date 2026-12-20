@@ -6,6 +6,7 @@ a single node. The difference matters and is reported in 04_Documentacao_Tecnica
 """
 
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -239,6 +240,29 @@ def test_t9_frontend_crash_second_entry_point_keeps_working():
     health = ("inspect", "-f", "{{.State.Health.Status}}")
     wait_for(lambda: "healthy" in docker(*health, container_id("frontend1")).stdout, 60, "frontend1 healthy")
     wait_for(lambda: first.get("/").status_code == 200, 30, "frontend1 serving again")
+
+
+# T10: one of the two load balancers crashes. Both frontends keep serving the API through the
+# other one (nginx2), because "nginx" resolves to both. nginx comes back after a restart.
+def test_t10_load_balancer_crash_other_one_takes_over():
+    client = httpx.Client(base_url=URL, verify=False, timeout=15)
+    crash("nginx")
+    time.sleep(1)
+    codes = [client.get("/health").status_code for _ in range(10)]
+    assert codes == [200] * len(codes), codes
+    login = client.post("/api/auth/login", json={"username": "tap", "password": SETTINGS.seed_password})
+    assert login.status_code == 200, login.text
+    client.headers["Authorization"] = f"Bearer {login.json()['token']}"
+    created = [client.post("/api/reservations", json=payload(i)).status_code for i in range(5)]
+    assert created == [201] * 5, created
+    second = httpx.Client(base_url=URL2, verify=False, timeout=15)
+    assert second.get("/health").status_code == 200
+
+    docker("update", "--restart=unless-stopped", container_id("nginx"))
+    compose("start", "nginx")
+    health = ("inspect", "-f", "{{.State.Health.Status}}")
+    wait_for(lambda: "healthy" in docker(*health, container_id("nginx")).stdout, 60, "nginx healthy")
+    assert_no_overlaps("galera1")
 
 
 # Extra: the login rate limit at nginx.

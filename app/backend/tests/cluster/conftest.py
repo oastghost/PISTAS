@@ -95,8 +95,8 @@ def crash(service: str) -> None:
 
 
 def restore_cluster() -> None:
-    """Back to 3 synced nodes, 3 healthy backends, 2 frontends, network connected."""
-    services = (*NODES, "backend1", "backend2", "backend3", "frontend1", "frontend2")
+    """Back to 3 synced nodes, 3 healthy backends, 2 load balancers, 2 frontends, network connected."""
+    services = (*NODES, "backend1", "backend2", "backend3", "nginx", "nginx2", "frontend1", "frontend2")
     for service in services:
         docker("update", "--restart=unless-stopped", container_id(service))
     for service in services:
