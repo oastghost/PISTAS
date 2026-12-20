@@ -9,3 +9,16 @@ wsrep_provider          = /usr/lib/galera/libgalera_smm.so
 wsrep_cluster_name      = pistas
 wsrep_cluster_address   = gcomm://galera1,galera2,galera3
 wsrep_sst_method        = rsync
+
+# Data at rest: tables, redo log, binlog and temporary files are encrypted with AES.
+# The key comes from DB_ENCRYPTION_KEY; start.sh writes it to the key file at start-up, so it
+# is never stored in the repository or in the image.
+plugin_load_add                       = file_key_management
+file_key_management_filename          = /run/pistas/keyfile
+file_key_management_encryption_algorithm = AES_CTR
+innodb_encrypt_tables                 = FORCE
+innodb_encrypt_log                    = ON
+innodb_encrypt_temporary_tables       = ON
+innodb_encryption_threads             = 2
+encrypt_binlog                        = ON
+encrypt_tmp_files                     = ON
